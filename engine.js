@@ -706,8 +706,8 @@
       '<text x="0" y="108" text-anchor="middle" font-size="26" font-weight="600" fill="currentColor">' + esc(os(call(tile, 'name'))) + '</text></svg>';
   }
   // the track and stops of a tile, in a hex of radius 100 (flat orientation); stops can be left out where the board already draws them
-  function trackSvg(tile, withStops, ink) {
-    ink = ink || '#000';
+  function trackSvg(tile, withStops, ink, thin) {
+    ink = ink || '#000'; var tw = thin ? 0.7 : 1;
     var R = 86.6, ep = function (e) { var a = e * Math.PI / 3; return [-Math.sin(a) * R, Math.cos(a) * R]; }, f = function (v) { return v.toFixed(1); };
     var paths = arr(call(tile, 'paths'));
     // where each city or town sits: in the middle if it is the only one, otherwise towards its own exits
@@ -730,7 +730,7 @@
     var at = function (o) { var oid = os(call(o, 'id')); for (var i = 0; i < nodes.length; i++) if (nodes[i].o === o || (oid && os(call(nodes[i].o, 'id')) === oid)) return [nodes[i].x, nodes[i].y]; return [0, 0]; };
     var lines = paths.map(function (p) {
       var ends = arr(call(p, 'exits')).map(function (e) { return ep(num(e)); }).concat(arr(call(p, 'nodes')).map(at));
-      var tr = os(call(p, 'track')), sty = tr === 'narrow' ? ' stroke-width="7" stroke-dasharray="14 7"' : tr === 'dual' ? ' stroke-width="13" stroke-dasharray="20 5"' : ' stroke-width="13"';
+      var tr = os(call(p, 'track')), sty = tr === 'narrow' ? ' stroke-width="' + 7 * tw + '" stroke-dasharray="14 7"' : tr === 'dual' ? ' stroke-width="' + 13 * tw + '" stroke-dasharray="20 5"' : ' stroke-width="' + 13 * tw + '"';
       if (ends.length < 2) { if (!ends.length) return ''; ends.push([0, 0]); }
       var a = ends[0], b = ends[1], d;
       // curves between two edges bend gently towards the middle (a sharp curve stays near its corner)
@@ -761,14 +761,14 @@
   }
   function mapSvg(J, d, targets) {
     var svg = J.boardSvg(d, null, [], 1400), P = J.hexPositions(d, 26), u = 26, flat = P.flat, ov = [], g = qgame(J), dark = J.isDark(w);
-    var ink = dark ? '#e8e6de' : '#1b1b1b', sc = (u / 100).toFixed(4);
+    var ink = dark ? '#d8d3c6' : '#1b1b1b', sc = (u / 100).toFixed(4);
     var poly = function (cx, cy, r) { var q = []; for (var a = 0; a < 6; a++) { var rad = ((flat ? 0 : 30) + a * 60) * Math.PI / 180; q.push((cx + r * Math.cos(rad)).toFixed(1) + ',' + (cy + r * Math.sin(rad)).toFixed(1)); } return q.join(' '); };
     var place = function (c) { return 'translate(' + c[0].toFixed(1) + ',' + c[1].toFixed(1) + ') scale(' + sc + ')' + (flat ? '' : ' rotate(30)'); };
     var tr = [], det = [];
     arr(g.$hexes()).forEach(function (hx) {
       var id = os(hx.$id()), c = P.pos[id], tl = call(hx, 'tile'); if (!c || !tl) return;
       if (E.ghost && E.ghost.hex === id) return; // the ghost tile is drawn instead
-      if (arr(call(tl, 'paths')).length) tr.push('<g transform="' + place(c) + '">' + trackSvg(tl, false, ink) + '</g>');
+      if (arr(call(tl, 'paths')).length) tr.push('<g transform="' + place(c) + '">' + trackSvg(tl, false, ink, true) + '</g>');
       // names, values and terrain costs: details that grow readable as you zoom in
       var nm = os(call(hx, 'location_name')); if (nm) det.push('<text class="dn" x="' + c[0].toFixed(1) + '" y="' + (c[1] + u * 0.78).toFixed(1) + '" text-anchor="middle">' + esc(nm) + '</text>');
       var nodes = arr(call(tl, 'cities')).concat(arr(call(tl, 'towns'))), off = arr(call(tl, 'offboards')), v = '';
@@ -780,6 +780,7 @@
     var trk = '<g class="trk" pointer-events="none">' + tr.join('') + '</g>', ci = svg.indexOf('<circle');
     if (ci > 0) svg = svg.slice(0, ci) + trk + svg.slice(ci); else ov.push(trk);
     ov.push('<g class="det" pointer-events="none">' + det.join('') + '</g>');
+    Object.keys(targets || {}).forEach(function (id) { var c = P.pos[id]; if (!c) return; ov.push('<polygon class="hx' + (E.selHex === id ? ' sel' : '') + '" data-hex="' + esc(id) + '" data-k="' + targets[id] + '" points="' + poly(c[0], c[1], u - 2) + '"><title>' + esc(id + (targets[id].indexOf('t') >= 0 ? ': tile' : '') + (targets[id].indexOf('s') >= 0 ? ': station' : '')) + '</title></polygon>'); });
     // the ghost: the chosen tile, in the chosen rotation, where it would go
     if (E.ghost && P.pos[E.ghost.hex]) {
       try {
@@ -790,7 +791,6 @@
           ov.push('<g class="ghost" pointer-events="none" transform="' + place(c2) + '"><polygon points="100,0 50,86.6 -50,86.6 -100,0 -50,-86.6 50,-86.6" fill="' + (TILE_COL[os(call(tile, 'color'))] || '#ddd') + '" fill-opacity=".92" stroke="#2e9e5b" stroke-width="9"/>' + trackSvg(tile, true) + '</g>'); }
       } catch (e) {}
     }
-    Object.keys(targets || {}).forEach(function (id) { var c = P.pos[id]; if (!c) return; ov.push('<polygon class="hx' + (E.selHex === id ? ' sel' : '') + '" data-hex="' + esc(id) + '" data-k="' + targets[id] + '" points="' + poly(c[0], c[1], u - 2) + '"><title>' + esc(id + (targets[id].indexOf('t') >= 0 ? ': tile' : '') + (targets[id].indexOf('s') >= 0 ? ': station' : '')) + '</title></polygon>'); });
     svg = svg.replace(/<\/svg>\s*$/, ov.join('') + '</svg>');
     // one map element we can zoom and pan
     var vb = (svg.match(/viewBox="([^"]+)"/) || [])[1]; E.mapFull = vb ? vb.split(/\s+/).map(Number) : null;
