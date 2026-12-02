@@ -791,6 +791,7 @@
           ov.push('<g class="ghost" pointer-events="none" transform="' + place(c2) + '"><polygon points="100,0 50,86.6 -50,86.6 -100,0 -50,-86.6 50,-86.6" fill="' + (TILE_COL[os(call(tile, 'color'))] || '#ddd') + '" fill-opacity=".92" stroke="#2e9e5b" stroke-width="9"/>' + trackSvg(tile, true) + '</g>'); }
       } catch (e) {}
     }
+    ov.push(routesSvg(P));
     svg = svg.replace(/<\/svg>\s*$/, ov.join('') + '</svg>');
     // one map element we can zoom and pan
     var vb = (svg.match(/viewBox="([^"]+)"/) || [])[1]; E.mapFull = vb ? vb.split(/\s+/).map(Number) : null;
@@ -834,7 +835,8 @@
   function ghostControls() {
     var gh = E.ghost; if (!gh) return '';
     var o = E.opts[gh.rots[gh.ri]];
-    return '<div class="ghc"><b>' + esc(o.label.replace(/, turned \d+ of \d+/, '').replace(/ on [A-Z]+\d+/, '')) + '</b> on ' + esc(gh.hex) + (gh.rots.length > 1 ? ' · way ' + (gh.ri + 1) + ' of ' + gh.rots.length + ' it can be turned' : '') +
+    var gn = E.gains && E.gains[gh.rots[gh.ri]], gtxt = gn == null ? '' : ' · this way the routes earn ' + (gn >= 0 ? '+' : '') + gn + ' this round';
+    return '<div class="ghc"><b>' + esc(o.label.replace(/, turned \d+ of \d+/, '').replace(/ on [A-Z]+\d+/, '')) + '</b> on ' + esc(gh.hex) + (gh.rots.length > 1 ? ' · way ' + (gh.ri + 1) + ' of ' + gh.rots.length + ' it can be turned' : '') + esc(gtxt) +
       '<div class="cbb">' + (gh.rots.length > 1 ? '<button class="pill" id="gh-l" title="Turn (← or R)">⟲</button><button class="pill" id="gh-r" title="Turn (→ or R)">⟳</button>' : '') +
       '<button class="pill go" id="gh-ok" title="Enter">Lay this tile</button><button class="pill" id="gh-x" title="Esc">Cancel</button></div><p class="note">Turn it with the buttons, the arrow keys or R; Enter lays it, Esc cancels. You will still see what happens before anything is sent.</p></div>';
   }
@@ -878,7 +880,7 @@
         (E.lean ? mapView(J, d, targets) : '') + '<div id="hexopts"></div></div>';
       E.targets = targets;
     }
-    if (ma.indexOf('run_routes') >= 0) h += '<div class="mg"><div class="mgh">Run trains</div><button class="pill" id="rr-find">Find the best routes</button> <span class="note">uses the site\'s own auto-router; to draw routes by hand, use the 18xx.games page</span><div id="rr-out"></div></div>';
+    if (ma.indexOf('run_routes') >= 0) h += '<div class="mg"><div class="mgh">Run trains</div><button class="pill" id="rr-find">Find the best routes</button> <span class="note">uses the site\'s own auto-router and draws the routes on the map; to draw routes by hand, use the 18xx.games page</span><div id="rr-out"></div>' + (E.lean && !(ma.indexOf('lay_tile') >= 0 || ma.indexOf('place_token') >= 0) ? mapView(J, d, {}) : '') + '</div>';
     return h;
   }
   function showHexOptions(J, hexId) {
@@ -893,7 +895,10 @@
     var ln = ''; try { ln = os(call(g.$hex_by_id(hexId), 'location_name')); } catch (e) {}
     box.innerHTML = '<div class="mgh">' + esc(hexId + (ln ? ' ' + ln : '')) + (order.length ? ' · pick a tile to see it on the map' : '') + '</div><div class="tiles">' +
       order.map(function (t) { var o = E.opts[byTile[t][0]]; return '<button class="tilebtn tilepick" data-hex="' + esc(hexId) + '" data-rots="' + byTile[t].join(',') + '" title="' + esc(o.label.replace(/, turned \d+ of \d+/, '').replace(/ on [A-Z]+\d+/, '') + (byTile[t].length > 1 ? ' (' + byTile[t].length + ' rotations)' : '')) + '">' + o.svg + '</button>'; }).join('') +
-      opts.map(function (o, k) { return o.svg ? '' : '<button class="pill jmv" data-i="' + (base + k) + '">' + esc(o.label) + '</button>'; }).join('') + '</div><div id="ghbox"></div>';
+      opts.map(function (o, k) { return o.svg ? '' : '<button class="pill jmv" data-i="' + (base + k) + '">' + esc(o.label) + '</button>'; }).join('') + '</div>' +
+      (order.length && truthy(call(ent, 'corporation?')) ? (arr(call(ent, 'trains')).length ? '<div class="tgr"><button class="pill" id="tg-run" data-hex="' + esc(hexId) + '">💰 What does each tile earn this round?</button> <span class="note" id="tg-st">tries every tile and every way to turn it with the site\'s route finder (takes a little while)</span></div>' : '<p class="note">' + esc(os(call(ent, 'name'))) + ' has no trains yet, so a tile earns nothing this round; think of the routes it will run later.</p>') : '') +
+      '<div id="ghbox"></div>';
+    E.gains = {}; E.evalRun = (E.evalRun || 0) + 1;
     if (E.ghost && E.ghost.hex === hexId && byTile[E.ghost.tile]) {
       // after a redraw the choices have new numbers: find the same tile and rotation again
       var gh = E.ghost; gh.rots = byTile[gh.tile]; gh.ri = Math.max(0, gh.rots.findIndex(function (i) { return +E.opts[i].h.rotation === +gh.rot; }));
@@ -908,9 +913,70 @@
       findRoutes(J, function (r, err) {
         b.disabled = false; b.textContent = 'Find the best routes again';
         if (!r) { out.innerHTML = '<p class="bad">' + esc(err) + '</p>'; return; }
+        E.routesShown = r.list; refreshMap();
         var i = E.opts.length; E.opts.push({ group: 'Run trains', label: 'Run these routes (' + r.total + ')', h: r.h });
-        out.innerHTML = '<ul>' + r.list.map(function (x) { return '<li><b>' + esc(x.train) + '</b>: ' + esc(x.stops.join('–')) + ' = ' + esc(String(x.rev)) + '</li>'; }).join('') + '</ul><button class="pill jmv" data-i="' + i + '">Run these routes (total ' + esc(String(r.total)) + ')</button>';
+        out.innerHTML = '<ul>' + r.list.map(function (x, ix) { return '<li><b style="color:' + ROUTE_COL[ix % ROUTE_COL.length] + '">' + esc(x.train) + '</b>: ' + esc(x.stops.join('–')) + ' = ' + esc(String(x.rev)) + '</li>'; }).join('') + '</ul><button class="pill jmv" data-i="' + i + '">Run these routes (total ' + esc(String(r.total)) + ')</button>';
       });
+    }, 30);
+  }
+  // ---------- Routes and what a tile earns (M3, M5) --------------------------------------------
+  // the best routes of a company with the site's own auto-router, on a copy (optionally after a move, e.g. a tile)
+  function bestRoutes(J, text, h, etype, eid, done, fast) {
+    var g, finished = false, stop;
+    try {
+      g = J.loadGame(text);
+      if (h) { var a = Opal.Engine.Action.Base.$action_from_h(Opal.JSON.$parse(JSON.stringify(h)), g); g = g.$process_action(a, Opal.hash({ add_auto_actions: false })); var ex = call(g, 'exception'); if (ex) return done(null, os(call(ex, 'message')) || 'refused'); }
+      var ent = g.$get(etype, eid); if (nil(ent) || !arr(call(ent, 'trains')).length) return done({ total: 0, list: [], routes: [], g: g, ent: ent });
+      stop = setTimeout(function () { if (!finished) { finished = true; done(null, 'the route search took too long'); } }, fast ? 20000 : 45000);
+      Opal.Engine.AutoRouter.$new(g).$compute(ent, Opal.hash({ route_timeout: fast ? 3 : 10, path_timeout: fast ? 12 : 30, callback: function (routes) {
+        if (finished) return; finished = true; clearTimeout(stop);
+        try {
+          routes = arr(routes);
+          var list = routes.map(function (r) { return { train: os(r.$train().$name()), rev: num(r.$revenue()), stops: arr(r.$hexes()).map(function (x) { return os(x.$id()); }) }; });
+          done({ total: num(g.$routes_revenue(routes)), list: list, routes: routes, g: g, ent: ent });
+        } catch (e) { done(null, e.message || String(e)); }
+      } }));
+    } catch (e) { finished = true; if (stop) clearTimeout(stop); done(null, e.message || String(e)); }
+  }
+  var ROUTE_COL = ['#ff6b6b', '#4dabf7', '#ffd43b', '#69db7c', '#da77f2', '#ffa94d'];
+  function routesSvg(P) {
+    var R = E.routesShown; if (!R || !R.length) return '';
+    return '<g class="routes" pointer-events="none">' + R.map(function (r, i) {
+      var pts = r.stops.map(function (id) { return P.pos[id]; }).filter(Boolean); if (pts.length < 2) return '';
+      var col = ROUTE_COL[i % ROUTE_COL.length], d = pts.map(function (p, k) { return (k ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' '), o = (i - (R.length - 1) / 2) * 2.2;
+      return '<g transform="translate(' + o.toFixed(1) + ',' + o.toFixed(1) + ')"><path d="' + d + '" stroke="' + col + '" stroke-width="3.6" fill="none" stroke-linejoin="round" stroke-linecap="round" opacity=".95"/>' +
+        pts.map(function (p) { return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3" fill="' + col + '" stroke="#000" stroke-width=".6"/>'; }).join('') +
+        '<text x="' + (pts[0][0] + 4).toFixed(1) + '" y="' + (pts[0][1] - 4).toFixed(1) + '" class="rlab" fill="' + col + '">' + esc(r.train + ': ' + r.rev) + '</text></g>';
+    }).join('') + '</g>';
+  }
+  // try every tile (and every way to turn it) on this hex and see how much the company's best routes would earn
+  function evalTiles(J, hexId) {
+    var doc = w.document, st = doc.getElementById('tg-st'), btn = doc.getElementById('tg-run'); if (!st || !E.ms || !E.ms.ent) return;
+    var ent = E.ms.ent, etype = truthy(call(ent, 'corporation?')) ? 'corporation' : truthy(call(ent, 'minor?')) ? 'minor' : null; if (!etype) return;
+    var eid = os(call(ent, 'id')), text = JSON.stringify(E.game.raw), money = function (v) { try { return os(qgame(J).$format_currency(v)); } catch (e) { return String(v); } };
+    var picks = Array.prototype.map.call(doc.querySelectorAll('.tilepick'), function (b) { return { b: b, rots: b.getAttribute('data-rots').split(',').map(Number) }; });
+    var jobs = []; picks.forEach(function (p) { p.rots.forEach(function (i) { jobs.push({ p: p, i: i }); }); });
+    if (btn) btn.disabled = true; E.gains = E.gains || {}; var base = null, done = 0, run = ++E.evalRun;
+    var tick = function () { st.textContent = base == null ? 'working out today\'s routes…' : done + ' of ' + jobs.length + ' checked…'; };
+    var show = function () {
+      var best = -Infinity; picks.forEach(function (p) { p.best = Math.max.apply(null, p.rots.map(function (i) { return E.gains[i] == null ? -Infinity : E.gains[i]; })); if (p.best > best) best = p.best; });
+      picks.forEach(function (p) { var old = p.b.querySelector('.gain'); if (old) old.remove(); if (p.best === -Infinity) return; var s = doc.createElement('span'); s.className = 'gain' + (p.best === best && best > 0 ? ' top' : ''); s.textContent = (p.best >= 0 ? '+' : '') + money(p.best); p.b.appendChild(s); });
+      var gb = doc.getElementById('ghbox'); if (gb && E.ghost) gb.innerHTML = ghostControls();
+    };
+    tick();
+    setTimeout(function () {
+      bestRoutes(J, text, null, etype, eid, function (r0, err) {
+        if (run !== E.evalRun) return;
+        if (!r0) { st.textContent = 'Could not work out the routes: ' + err; if (btn) btn.disabled = false; return; }
+        base = r0.total; E.gainBase = base; tick();
+        var k = 0;
+        (function next() {
+          if (run !== E.evalRun) return;
+          if (k >= jobs.length) { st.textContent = 'Best routes this round with each tile (now ' + money(base) + '); the best is marked. Later tiles and stations can change it.'; if (btn) btn.disabled = false; show(); return; }
+          var jb = jobs[k++], h = JSON.parse(JSON.stringify(E.opts[jb.i].h));
+          bestRoutes(J, text, h, etype, eid, function (r, err2) { if (run !== E.evalRun) return; E.gains[jb.i] = r ? r.total - base : null; done++; tick(); show(); setTimeout(next, 0); }, true);
+        })();
+      }, true);
     }, 30);
   }
   // self-test for map moves: was the real tile (and rotation) or station among those offered?
@@ -1007,6 +1073,7 @@
     '.why{color:var(--text-secondary)}.help{color:var(--text-secondary);font-size:12.5px;margin:0 0 5px}.ack{display:block;margin:6px 0}',
     '.mapw svg{width:100%;height:auto;max-height:78vh;touch-action:none;cursor:grab;display:block}.mapw svg:active{cursor:grabbing}.mapz{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:0 0 4px}.mapz .note{margin-left:6px}',
     '.det .dn,.det .dv{display:none}.zd .det .dn,.zd .det .dv{display:inline}.det .dn{font-size:4.4px;fill:var(--text-primary);paint-order:stroke;stroke:var(--surface-0);stroke-width:1.2px}.dv rect{fill:#fff;stroke:#333;stroke-width:.4}.dv text{font-size:5.4px;fill:#111;font-weight:700}.det .dc{font-size:5px;fill:#7fb2dd;font-weight:700;paint-order:stroke;stroke:var(--surface-0);stroke-width:1px}',
+    '.tilebtn{position:relative}.gain{position:absolute;top:2px;right:2px;font-size:11px;font-weight:700;background:var(--surface-0);border:1px solid var(--grid);border-radius:6px;padding:0 4px}.gain.top{border-color:#2e9e5b;color:#2e9e5b}.tgr{margin:6px 0}.rlab{font-size:6px;font-weight:700;paint-order:stroke;stroke:#000;stroke-width:1.5px}',
     '.ghc{margin:6px 0;padding:6px 8px;border:1px solid #2e9e5b;border-radius:8px}.ghc .cbb{margin:4px 0}',
     '.pick svg{width:100%;height:auto}.hx{fill:rgba(57,135,229,.28);stroke:#3987e5;stroke-width:3.5;cursor:pointer}.hx:hover{fill:rgba(57,135,229,.38)}.hx.sel{fill:rgba(46,158,91,.4);stroke:#2e9e5b;stroke-width:3}',
     '.hxchips{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}.hxchip{background:transparent;border:1px solid var(--grid);color:var(--text-secondary);border-radius:999px;padding:2px 8px;font-size:11px;cursor:pointer}.hxchip:hover,.hxchip.sel{border-color:#3987e5;color:var(--text-primary)}',
@@ -1036,6 +1103,8 @@
     // the board
     E.ms = { targets: {}, ma: [], ent: null }; if (!d.finished) { try { E.ms = mapState(J); } catch (e) {} }
     E.targets = E.ms.targets; if (E.ghost && !E.targets[E.ghost.hex]) E.ghost = null;
+    if (E.ms.ma.indexOf('run_routes') < 0) E.routesShown = null;
+    if (E.gainsFor !== (E.game.raw.actions.length + ':' + E.selHex)) { E.gains = {}; E.gainsFor = E.game.raw.actions.length + ':' + E.selHex; }
     if (!lean) {
       h.push('<section class="card wide jb"><h2>Board</h2>' + mapView(J, d, E.targets) + '</section>');
       h.push('<section class="card wide"><h2>Stock market</h2>' + J.marketHtml(d, dark, me, (d.gridHist || []).length - 1, m) + '</section>');
@@ -1093,6 +1162,7 @@
       if (ev.target.id === 'gh-l' || ev.target.id === 'gh-r') { turnGhost(ev.target.id === 'gh-r' ? 1 : -1); return; }
       if (ev.target.id === 'gh-ok') { if (E.ghost) confirmBox(J, E.ghost.rots[E.ghost.ri]); return; }
       if (ev.target.id === 'gh-x') { setGhost(J, null); return; }
+      if (ev.target.id === 'tg-run') { evalTiles(J, ev.target.getAttribute('data-hex')); return; }
       var hx = ev.target.closest && ev.target.closest('.hx, .hxchip');
       if (hx) { if (hx.classList.contains('hx') && E.dragged && Date.now() - E.dragged < 250) return; showHexOptions(J, hx.getAttribute('data-hex')); if (hx.classList.contains('hxchip') && E.zoomTo) E.zoomTo(hx.getAttribute('data-hex')); return; }
       if (ev.target.id === 'rr-find') { runRoutesUi(J); return; }
