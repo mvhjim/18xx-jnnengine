@@ -743,23 +743,6 @@
   }
 
   // the board with the hexes you can click outlined
-  function mapPicker(J, d, targets) {
-    var svg = J.boardSvg(d, null, [], 1400), P = J.hexPositions(d, 26), u = 26, flat = P.flat, ov = [];
-    var poly = function (cx, cy, r) { var q = []; for (var a = 0; a < 6; a++) { var rad = ((flat ? 0 : 30) + a * 60) * Math.PI / 180; q.push((cx + r * Math.cos(rad)).toFixed(1) + ',' + (cy + r * Math.sin(rad)).toFixed(1)); } return q.join(' '); };
-    // the track already on the board, so you can see what a new tile connects to
-    try {
-      var g = qgame(E.J), sc = (u / 100).toFixed(4), tr = [];
-      arr(g.$hexes()).forEach(function (hx) {
-        var c = P.pos[os(hx.$id())], tl = call(hx, 'tile'); if (!c || !tl || !arr(call(tl, 'paths')).length) return;
-        tr.push('<g transform="translate(' + c[0].toFixed(1) + ',' + c[1].toFixed(1) + ') scale(' + sc + ')' + (flat ? '' : ' rotate(30)') + '">' + trackSvg(tl, false, E.J && E.J.isDark(w) ? '#e8e6de' : '#1b1b1b') + '</g>');
-      });
-      var trk = '<g class="trk" pointer-events="none">' + tr.join('') + '</g>', ci = svg.indexOf('<circle');
-      // under the board's stops and tokens when possible, so those stay visible
-      if (ci > 0) svg = svg.slice(0, ci) + trk + svg.slice(ci); else ov.push(trk);
-    } catch (e) {}
-    Object.keys(targets).forEach(function (id) { var c = P.pos[id]; if (!c) return; ov.push('<polygon class="hx' + (E.selHex === id ? ' sel' : '') + '" data-hex="' + esc(id) + '" data-k="' + targets[id] + '" points="' + poly(c[0], c[1], u - 2) + '"><title>' + esc(id + (targets[id].indexOf('t') >= 0 ? ': tile' : '') + (targets[id].indexOf('s') >= 0 ? ': station' : '')) + '</title></polygon>'); });
-    return svg.replace(/<\/svg>\s*$/, ov.join('') + '</svg>');
-  }
   // routes: the site's own auto-router, on a copy
   function findRoutes(J, done) {
     var g = J.loadGame(JSON.stringify(E.game.raw)), ent = curEntity(g), finished = false;
@@ -780,18 +763,17 @@
     } catch (e) { finished = true; clearTimeout(stop); done(null, e.message || String(e)); }
   }
   function mapMovesHtml(J, d, acts) {
-    var g = qgame(J), ent = mapEntity(g); if (!ent) return '';
-    if (ent !== curEntity(g)) acts = arr(g.$round().$actions_for(ent)).map(os);
-    var ma = MAPACTS.filter(function (a) { return acts.indexOf(a) >= 0; }); if (!ma.length) return '';
+    var g = qgame(J), ms = E.ms || mapState(J), ent = ms.ent; if (!ent) return '';
+    var ma = ms.ma; if (!ma.length) return '';
     var h = '';
     if (ma.indexOf('lay_tile') >= 0 || ma.indexOf('place_token') >= 0) {
-      var targets = {}; try { targets = mapTargets(g, ent, acts); } catch (e) {}
+      var targets = ms.targets || {};
       var n = Object.keys(targets).length;
       var ttl = (ma.indexOf('lay_tile') >= 0 ? 'lay a tile' : '') + (ma.indexOf('lay_tile') >= 0 && ma.indexOf('place_token') >= 0 ? ' or ' : '') + (ma.indexOf('place_token') >= 0 ? 'place a station' : '');
       if (ent !== curEntity(g)) ttl = os(call(ent, 'name')) + ': ' + ttl; else ttl = ttl.charAt(0).toUpperCase() + ttl.slice(1);
-      h += '<div class="mg"><div class="mgh">' + esc(ttl) + ': ' + (n === 1 ? 'one hex is possible' : n ? 'pick one of the ' + n + ' outlined hexes, on the board or here' : 'no hex is available') + '</div>' +
+      h += '<div class="mg"><div class="mgh">' + esc(ttl) + ': ' + (n === 1 ? 'one hex is possible' : n ? 'pick one of the ' + n + ' outlined hexes, on the map ' + (E.lean ? 'below' : '(Board)') + ' or here' : 'no hex is available') + '</div>' +
         (n > 1 ? '<div class="hxchips">' + Object.keys(targets).sort().map(function (id) { var ln = ''; try { ln = os(call(g.$hex_by_id(id), 'location_name')); } catch (e) {} return '<button class="hxchip" data-hex="' + esc(id) + '">' + esc(id) + (ln ? ' ' + esc(ln) : '') + '</button>'; }).join('') + '</div>' : '') +
-        '<div class="pick">' + mapPicker(J, d, targets) + '</div><div id="hexopts"></div></div>';
+        (E.lean ? mapView(J, d, targets) : '') + '<div id="hexopts"></div></div>';
       E.targets = targets;
     }
     if (ma.indexOf('run_routes') >= 0) h += '<div class="mg"><div class="mgh">Run trains</div><button class="pill" id="rr-find">Find the best routes</button> <span class="note">uses the site\'s own auto-router; to draw routes by hand, use the 18xx.games page</span><div id="rr-out"></div></div>';
@@ -804,7 +786,14 @@
     try { opts = hexOptions(g, ent, hexId, E.targets[hexId] || ''); } catch (e) { box.innerHTML = '<p class="note">Could not read the choices: ' + esc(e.message) + '</p>'; return; }
     if (!opts.length) { box.innerHTML = '<p class="note">Nothing can be placed on ' + esc(hexId) + ' now.</p>'; return; }
     var base = E.opts.length; opts.forEach(function (o) { E.opts.push(o); });
-    box.innerHTML = '<div class="mgh">' + esc(hexId) + '</div><div class="tiles">' + opts.map(function (o, k) { return o.svg ? '<button class="tilebtn jmv" data-i="' + (base + k) + '" title="' + esc(o.label) + '">' + o.svg + '</button>' : '<button class="pill jmv" data-i="' + (base + k) + '">' + esc(o.label) + '</button>'; }).join('') + '</div>';
+    var byTile = {}, order = [];
+    opts.forEach(function (o, k) { if (!o.svg) return; var t = o.h.tile; if (!byTile[t]) { byTile[t] = []; order.push(t); } byTile[t].push(base + k); });
+    var ln = ''; try { ln = os(call(g.$hex_by_id(hexId), 'location_name')); } catch (e) {}
+    box.innerHTML = '<div class="mgh">' + esc(hexId + (ln ? ' ' + ln : '')) + (order.length ? ' · pick a tile to see it on the map' : '') + '</div><div class="tiles">' +
+      order.map(function (t) { var o = E.opts[byTile[t][0]]; return '<button class="tilebtn tilepick" data-hex="' + esc(hexId) + '" data-rots="' + byTile[t].join(',') + '" title="' + esc(o.label.replace(/, rotation \d+ of \d+/, '') + (byTile[t].length > 1 ? ' (' + byTile[t].length + ' rotations)' : '')) + '">' + o.svg + '</button>'; }).join('') +
+      opts.map(function (o, k) { return o.svg ? '' : '<button class="pill jmv" data-i="' + (base + k) + '">' + esc(o.label) + '</button>'; }).join('') + '</div><div id="ghbox"></div>';
+    if (E.ghost && E.ghost.hex === hexId) { var gb = w.document.getElementById('ghbox'); if (gb) gb.innerHTML = ghostControls(); }
+    else if (E.ghost) setGhost(J, null);
   }
   function runRoutesUi(J) {
     var doc = w.document, out = doc.getElementById('rr-out'), b = doc.getElementById('rr-find'); if (!out) return;
@@ -910,6 +899,9 @@
     '.sendsw{cursor:pointer;margin-left:6px}.sendsw.on{background:#2e9e5b;border-color:#2e9e5b;color:#fff}',
     '.warns{margin:6px 0}.warns p{margin:4px 0;padding:5px 8px;border-radius:6px}.wn{background:rgba(214,51,108,.14);border-left:3px solid #d6336c}.wi{background:rgba(57,135,229,.12);border-left:3px solid #3987e5}',
     '.why{color:var(--text-secondary)}.help{color:var(--text-secondary);font-size:12.5px;margin:0 0 5px}.ack{display:block;margin:6px 0}',
+    '.mapw svg{width:100%;height:auto;max-height:78vh;touch-action:none;cursor:grab;display:block}.mapw svg:active{cursor:grabbing}.mapz{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:0 0 4px}.mapz .note{margin-left:6px}',
+    '.det .dn,.det .dv{display:none}.zd .det .dn,.zd .det .dv{display:inline}.det .dn{font-size:4.4px;fill:var(--text-primary);paint-order:stroke;stroke:var(--surface-0);stroke-width:1.2px}.dv rect{fill:#fff;stroke:#333;stroke-width:.4}.dv text{font-size:5.4px;fill:#111;font-weight:700}.det .dc{font-size:5px;fill:#7fb2dd;font-weight:700;paint-order:stroke;stroke:var(--surface-0);stroke-width:1px}',
+    '.ghc{margin:6px 0;padding:6px 8px;border:1px solid #2e9e5b;border-radius:8px}.ghc .cbb{margin:4px 0}',
     '.pick svg{width:100%;height:auto}.hx{fill:rgba(57,135,229,.28);stroke:#3987e5;stroke-width:3.5;cursor:pointer}.hx:hover{fill:rgba(57,135,229,.38)}.hx.sel{fill:rgba(46,158,91,.4);stroke:#2e9e5b;stroke-width:3}',
     '.hxchips{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}.hxchip{background:transparent;border:1px solid var(--grid);color:var(--text-secondary);border-radius:999px;padding:2px 8px;font-size:11px;cursor:pointer}.hxchip:hover,.hxchip.sel{border-color:#3987e5;color:var(--text-primary)}',
     'button.pill{background:var(--surface-0);border:1px solid var(--grid);color:var(--text-primary);padding:4px 10px;font-size:12px;cursor:pointer;border-radius:999px}button.pill:hover:not([disabled]){border-color:var(--accent);color:var(--accent)}button.pill[disabled]{opacity:.5;cursor:default}.mg.lr .mgh{color:#d6336c}.pill.jmv.unsure{border-style:dashed}',
@@ -936,8 +928,10 @@
     if (J.learnLevel() && !lean) h.push(String(J.roundBanner(d, me)).replace(/\s*Press ⓘ[\s\S]*?⋯ menu\./, ''));
     h.push('<div class="jw' + (lean ? ' lean' : '') + '"><div class="jcol">');
     // the board
+    E.ms = { targets: {}, ma: [], ent: null }; if (!d.finished) { try { E.ms = mapState(J); } catch (e) {} }
+    E.targets = E.ms.targets; if (E.ghost && !E.targets[E.ghost.hex]) E.ghost = null;
     if (!lean) {
-      h.push('<section class="card wide jb"><h2>Board</h2>' + J.boardSvg(d, null, [], 1400) + '</section>');
+      h.push('<section class="card wide jb"><h2>Board</h2>' + mapView(J, d, E.targets) + '</section>');
       h.push('<section class="card wide"><h2>Stock market</h2>' + J.marketHtml(d, dark, me, (d.gridHist || []).length - 1, m) + '</section>');
     }
     h.push('</div><div class="jcol">');
@@ -977,11 +971,24 @@
     doc.body.innerHTML = h.join('');
     w.scrollTo(0, y);
     // a single place to build: open it right away; otherwise reopen the hex that was open before the redraw
+    bindMap();
     var tks = Object.keys(E.targets || {}); var auto = tks.length === 1 ? tks[0] : (E.selHex && E.targets && E.targets[E.selHex] ? E.selHex : null);
     if (auto && doc.getElementById('hexopts')) { try { showHexOptions(J, auto); } catch (e) {} }
+    doc.onkeydown = function (ev) {
+      if (!E.ghost || doc.getElementById('cbox') || /input|textarea/i.test((ev.target || {}).tagName || '')) return;
+      if (ev.key === 'ArrowLeft') { turnGhost(-1); ev.preventDefault(); }
+      else if (ev.key === 'ArrowRight' || ev.key === 'r' || ev.key === 'R') { turnGhost(1); ev.preventDefault(); }
+      else if (ev.key === 'Enter') { confirmBox(J, E.ghost.rots[E.ghost.ri]); ev.preventDefault(); }
+      else if (ev.key === 'Escape') { setGhost(J, null); ev.preventDefault(); }
+    };
     doc.body.onclick = function (ev) {
       var b = ev.target.closest && ev.target.closest('button.jmv'); if (b) { confirmBox(J, +b.getAttribute('data-i')); return; }
-      var hx = ev.target.closest && ev.target.closest('.hx, .hxchip'); if (hx) { showHexOptions(J, hx.getAttribute('data-hex')); return; }
+      var tp = ev.target.closest && ev.target.closest('.tilepick'); if (tp) { setGhost(J, { hex: tp.getAttribute('data-hex'), rots: tp.getAttribute('data-rots').split(',').map(Number), ri: 0 }); return; }
+      if (ev.target.id === 'gh-l' || ev.target.id === 'gh-r') { turnGhost(ev.target.id === 'gh-r' ? 1 : -1); return; }
+      if (ev.target.id === 'gh-ok') { if (E.ghost) confirmBox(J, E.ghost.rots[E.ghost.ri]); return; }
+      if (ev.target.id === 'gh-x') { setGhost(J, null); return; }
+      var hx = ev.target.closest && ev.target.closest('.hx, .hxchip');
+      if (hx) { if (hx.classList.contains('hx') && E.dragged && Date.now() - E.dragged < 250) return; showHexOptions(J, hx.getAttribute('data-hex')); if (hx.classList.contains('hxchip') && E.zoomTo) E.zoomTo(hx.getAttribute('data-hex')); return; }
       if (ev.target.id === 'rr-find') { runRoutesUi(J); return; }
       if (ev.target.id === 'jrep') { reportBox(); return; }
       if (ev.target.id === 'jarr') { arrange(true); return; }
