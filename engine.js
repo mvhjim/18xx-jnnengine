@@ -675,7 +675,7 @@
         if (cost) { costNote = ' (terrain ' + money(cost) + (bp != null && cost > bp ? ', more than the company has' : '') + ')'; tooDear = bp != null && cost > bp; }
         rots.forEach(function (r) {
           var h = { type: 'lay_tile', entity: ej.entity, entity_type: ej.entity_type, hex: hexId, tile: os(tile.$id()), rotation: r };
-          out.push({ group: 'Tile on ' + hexId, label: 'Tile ' + os(tile.$name()) + ', rotation ' + (rots.indexOf(r) + 1) + ' of ' + rots.length + costNote, h: h, svg: tileSvg(tile, r, os(call(hex, 'layout')) || 'flat'), unsure: tooDear });
+          out.push({ group: 'Tile on ' + hexId, label: 'Tile ' + os(tile.$name()) + ' on ' + hexId + (rots.length > 1 ? ', turned ' + (rots.indexOf(r) + 1) + ' of ' + rots.length : '') + costNote, h: h, svg: tileSvg(tile, r, os(call(hex, 'layout')) || 'flat'), unsure: tooDear });
         });
       });
     }
@@ -834,7 +834,7 @@
   function ghostControls() {
     var gh = E.ghost; if (!gh) return '';
     var o = E.opts[gh.rots[gh.ri]];
-    return '<div class="ghc"><b>' + esc(o.label.replace(/, rotation \d+ of \d+/, '')) + '</b> on ' + esc(gh.hex) + (gh.rots.length > 1 ? ' · rotation ' + (gh.ri + 1) + ' of ' + gh.rots.length : '') +
+    return '<div class="ghc"><b>' + esc(o.label.replace(/, turned \d+ of \d+/, '').replace(/ on [A-Z]+\d+/, '')) + '</b> on ' + esc(gh.hex) + (gh.rots.length > 1 ? ' · rotation ' + (gh.ri + 1) + ' of ' + gh.rots.length : '') +
       '<div class="cbb">' + (gh.rots.length > 1 ? '<button class="pill" id="gh-l" title="Turn (← or R)">⟲</button><button class="pill" id="gh-r" title="Turn (→ or R)">⟳</button>' : '') +
       '<button class="pill go" id="gh-ok" title="Enter">Lay this tile</button><button class="pill" id="gh-x" title="Esc">Cancel</button></div><p class="note">Turn it with the buttons, the arrow keys or R; Enter lays it, Esc cancels. You will still see what happens before anything is sent.</p></div>';
   }
@@ -892,7 +892,7 @@
     opts.forEach(function (o, k) { if (!o.svg) return; var t = o.h.tile; if (!byTile[t]) { byTile[t] = []; order.push(t); } byTile[t].push(base + k); });
     var ln = ''; try { ln = os(call(g.$hex_by_id(hexId), 'location_name')); } catch (e) {}
     box.innerHTML = '<div class="mgh">' + esc(hexId + (ln ? ' ' + ln : '')) + (order.length ? ' · pick a tile to see it on the map' : '') + '</div><div class="tiles">' +
-      order.map(function (t) { var o = E.opts[byTile[t][0]]; return '<button class="tilebtn tilepick" data-hex="' + esc(hexId) + '" data-rots="' + byTile[t].join(',') + '" title="' + esc(o.label.replace(/, rotation \d+ of \d+/, '') + (byTile[t].length > 1 ? ' (' + byTile[t].length + ' rotations)' : '')) + '">' + o.svg + '</button>'; }).join('') +
+      order.map(function (t) { var o = E.opts[byTile[t][0]]; return '<button class="tilebtn tilepick" data-hex="' + esc(hexId) + '" data-rots="' + byTile[t].join(',') + '" title="' + esc(o.label.replace(/, turned \d+ of \d+/, '').replace(/ on [A-Z]+\d+/, '') + (byTile[t].length > 1 ? ' (' + byTile[t].length + ' rotations)' : '')) + '">' + o.svg + '</button>'; }).join('') +
       opts.map(function (o, k) { return o.svg ? '' : '<button class="pill jmv" data-i="' + (base + k) + '">' + esc(o.label) + '</button>'; }).join('') + '</div><div id="ghbox"></div>';
     if (E.ghost && E.ghost.hex === hexId && byTile[E.ghost.tile]) {
       // after a redraw the choices have new numbers: find the same tile and rotation again
