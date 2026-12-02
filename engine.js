@@ -798,7 +798,7 @@
     // M7 distances in hexes from a chosen hex
     if (E.distFrom && P.pos[E.distFrom]) {
       var mx = longestH(g) || 6, dd = hexDistances(P, E.distFrom, mx);
-      ov.push('<g class="dist" pointer-events="none">' + Object.keys(dd).map(function (id) { var c = P.pos[id]; return (dd[id] ? '<circle cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="7.5"/><text x="' + c[0].toFixed(1) + '" y="' + (c[1] + 2.6).toFixed(1) + '" text-anchor="middle">' + dd[id] + '</text>' : '<polygon class="from" points="' + poly(c[0], c[1], u - 2) + '"/>'); }).join('') + '</g>');
+      ov.push('<g class="dist" pointer-events="none">' + Object.keys(dd).map(function (id) { var c = P.pos[id]; return (dd[id] ? '<circle cx="' + (c[0] + u * 0.5).toFixed(1) + '" cy="' + (c[1] - u * 0.45).toFixed(1) + '" r="5.2"/><text x="' + (c[0] + u * 0.5).toFixed(1) + '" y="' + (c[1] - u * 0.45 + 2).toFixed(1) + '" text-anchor="middle">' + dd[id] + '</text>' : '<polygon class="from" points="' + poly(c[0], c[1], u - 2) + '"/>'); }).join('') + '</g>');
     }
     // M6 an invisible area per hex, for details on hover
     ov.push('<g class="his">' + Object.keys(P.pos).map(function (id) { return '<polygon class="hi" data-hex="' + esc(id) + '" points="' + poly(P.pos[id][0], P.pos[id][1], u) + '"/>'; }).join('') + '</g>');
@@ -1171,7 +1171,7 @@
     '.mapw{position:relative}.hinfo{position:absolute;z-index:5;max-width:260px;background:var(--surface-1, #222);border:1px solid var(--grid);border-radius:8px;padding:6px 8px;font-size:12px;line-height:1.45;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:auto}.hinfo .ok{color:#2e9e5b}.hinfo .cbb{margin-top:5px}',
     '.hi{fill:transparent;cursor:help}.dim polygon{fill:#000;fill-opacity:.5}.pill.on{border-color:#2e9e5b;color:#2e9e5b}',
     '.det .tl{display:none}.zd .det .tl{display:inline}.det .tl{font-size:4.6px;font-weight:700;fill:#fff;paint-order:stroke;stroke:#000;stroke-width:1.3px}',
-    '.dist circle{fill:#ffd43b;fill-opacity:.9;stroke:#000;stroke-width:.6}.dist text{font-size:8px;font-weight:700;fill:#111}.dist .from{fill:none;stroke:#ffd43b;stroke-width:3}',
+    '.dist circle{fill:#ffd43b;fill-opacity:.9;stroke:#000;stroke-width:.6}.dist text{font-size:6px;font-weight:700;fill:#111}.dist .from{fill:none;stroke:#ffd43b;stroke-width:3}',
     '.ghc{margin:6px 0;padding:6px 8px;border:1px solid #2e9e5b;border-radius:8px}.ghc .cbb{margin:4px 0}',
     '.pick svg{width:100%;height:auto}.hx{fill:rgba(57,135,229,.28);stroke:#3987e5;stroke-width:3.5;cursor:pointer}.hx:hover{fill:rgba(57,135,229,.38)}.hx.sel{fill:rgba(46,158,91,.4);stroke:#2e9e5b;stroke-width:3}',
     '.hxchips{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}.hxchip{background:transparent;border:1px solid var(--grid);color:var(--text-secondary);border-radius:999px;padding:2px 8px;font-size:11px;cursor:pointer}.hxchip:hover,.hxchip.sel{border-color:#3987e5;color:var(--text-primary)}',
