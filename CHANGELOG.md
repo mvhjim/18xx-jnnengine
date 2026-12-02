@@ -1,6 +1,15 @@
 # Changelog
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow [Semantic Versioning](https://semver.org).
 
+## [0.8.2] - 2026-12-02
+
+From the first 1817 game played with it.
+
+### Fixed
+- **A window that quietly stopped following the game:** when the 18xx.games page was reloaded or closed, the JNN-Engine window kept showing the last position, and its buttons did nothing. It now says *Updates paused* in a red bar, greys out, and stops taking clicks until you click the bookmark again.
+- **Settings without JNN-stats:** with JNN-stats closed there was no way to choose *I am* or turn on Learning mode, and the window pointed to a ⋯ menu that was not there. Both are now at the top of the window, shared with JNN-stats. With JNN-stats open they stay in JNN-stats.
+- **Board far down in a narrow window:** in a narrow window the board came after the players, companies and explanations. It now comes right after the moves.
+
 ## [0.8.1] - 2026-12-02 (beta)
 
 From a last check before playing.

@@ -18,7 +18,7 @@
  */
 (function () {
   'use strict';
-  var VERSION = '0.8.1';
+  var VERSION = '0.8.2';
   // Started from @main (an older bookmark)? The CDN can keep serving an old copy of @main for hours, so ask
   // version.js which release is current and load exactly that one (a release at a fixed version never goes stale).
   var ME = (document.currentScript && document.currentScript.src) || '';
@@ -56,6 +56,15 @@
     });
   }
   function apiOk(v) { if (!v) return false; var p = String(v).split('.'), q = API_MIN.split('.'); return p[0] === API_MAJOR && (+p[1] || 0) >= (+q[1] || 0); }
+  // "I am", stored where JNN-stats keeps it (JNN-stats 0.38.1+ maps a privacy alias back to the real name)
+  function setMe(J, v) { try { if (J.setMyName) J.setMyName(v); else localStorage.setItem('xxStats.me', v); } catch (e) {} }
+  // A watchdog inside this window: when the game page is reloaded or closed, the script that drives this window
+  // is gone, so the window says so and stops taking clicks instead of quietly showing an old position.
+  var WATCHDOG = 'if(!window.__jnnWd)window.__jnnWd=setInterval(function(){var ok=false;try{var o=window.opener||(window.parent!==window?window.parent:null);ok=!!o&&!o.closed&&!!o.__jnnEngine&&o.__jnnEngine.token===window.__jnnToken&&!!o.__jnnEngine.timer;}catch(e){}' +
+    'var b=document.getElementById("jnn-paused");if(!ok&&!b&&document.body){b=document.createElement("div");b.id="jnn-paused";b.textContent="\u23f8 Updates paused: the game page was reloaded or closed, so this window no longer follows the game and its buttons do nothing. Go back to the game on 18xx.games and click the JNN-Engine bookmark again.";document.body.appendChild(b);document.body.classList.add("jnnp");if(document.title.indexOf("\u23f8")!==0)document.title="\u23f8 paused \u00b7 "+document.title;}' +
+    'else if(ok&&b){b.parentNode.removeChild(b);document.body.classList.remove("jnnp");document.title=document.title.replace(/^\u23f8 paused \u00b7 /,"");}},2000);';
+  E.token = Date.now() + '-' + Math.random();
+  try { w.__jnnToken = E.token; if (!w.__jnnWd) { var sc0 = w.document.createElement('script'); sc0.textContent = WATCHDOG; (w.document.head || w.document.documentElement).appendChild(sc0); } } catch (e) {} // an inline script, as the page allows (eval is not allowed)
   function status(msg) { try { w.document.body.innerHTML = '<p style="font:15px system-ui;padding:24px">' + esc(msg) + '</p>'; } catch (e) {} }
 
   // 1. Which JNN-stats release to use: the latest, if its API fits; otherwise the known-good one
@@ -1170,9 +1179,11 @@
 
   // ---------- drawing ----------
   var CSS_EXTRA = [
+    '#jnn-paused{position:fixed;left:0;right:0;top:0;z-index:99;padding:12px 14px;background:#b3261e;color:#fff;font:600 14px system-ui}.jnnp>*:not(#jnn-paused){opacity:.35;pointer-events:none}',
+    '.jset{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:6px;font-size:12.5px}.jset select{font:inherit;padding:2px 4px;margin-left:4px;background:var(--surface-1);color:var(--text-primary);border:1px solid var(--border);border-radius:6px}',
     'body{margin:0}header.je{position:sticky;top:0;z-index:5;background:var(--surface-0);border-bottom:1px solid var(--grid);padding:8px 14px}',
     '.je h1{font-size:18px;margin:0 8px 0 0;display:inline}.je .kv{margin-right:12px;font-size:13px}.je .ro{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--grid);color:var(--text-secondary);margin-left:6px}table{font-size:inherit}',
-    '.jw{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:12px;padding:12px}@media (max-width:900px){.jw{grid-template-columns:1fr}.jw>.jcol:last-child{order:-1}}.jw.lean{grid-template-columns:1fr}.jw.lean>.jcol:first-child{display:none}',
+    '.jw{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:12px;padding:12px}@media (max-width:900px){.jw{grid-template-columns:1fr}.jw.lean>.jcol:last-child{order:-1}.jw:not(.lean){display:flex;flex-direction:column}.jw:not(.lean)>.jcol{display:contents}.jw:not(.lean) section{order:3}.jw:not(.lean) section.jnow{order:1}.jw:not(.lean) section.jb{order:2}.jw:not(.lean) section.jmk{order:4}}.jw.lean{grid-template-columns:1fr}.jw.lean>.jcol:first-child{display:none}',
     '.jcol{display:flex;flex-direction:column;gap:12px;min-width:0}.jb svg{width:100%;height:auto}',
     '.act{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.act button{opacity:.6;cursor:not-allowed}',
     '.yt{border:2px solid var(--accent);border-radius:12px}.note{font-size:12px;color:var(--text-secondary)}',
@@ -1213,6 +1224,7 @@
       (lean ? '<span class="kv">Round <b>' + esc(d.roundLabel) + '</b></span>' : '<span class="kv">Round <b>' + esc(d.roundLabel) + '</b></span><span class="kv">Phase <b>' + esc(d.phase) + '</b></span><span class="kv">Bank <b>' + esc(d.primer && d.primer.bankUnlimited ? 'unlimited' : m(d.bank)) + '</b></span>' +
       (d.nextTrain ? '<span class="kv">Next train <b>' + esc(d.nextTrain.name) + ' ' + esc(m(d.nextTrain.price)) + '</b></span>' : '')) +
       (d.finished ? '<span class="kv"><b>Game over</b></span>' : acting ? '<span class="kv">To act: ' + (pc[acting] ? sw(pc[acting]) : '') + '<b>' + esc(acting) + '</b>' + (t.entType !== 'player' ? ' for ' + esc(t.entity) : '') + (myTurn ? ' · <b style="color:var(--accent)">your turn</b>' : '') + '</span>' : '') +
+      (!lean ? '<div class="jset"><label>I am <select id="jme"><option value="">nobody (watching)</option>' + names.map(function (n) { return '<option' + (n === me ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label><label>Learning mode <select id="jlearn">' + [['', 'off'], ['beginner', 'beginner'], ['intermediate', 'intermediate']].map(function (o) { return '<option value="' + o[0] + '"' + ((J.learnLevel() || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label><span class="note">Shared with JNN-stats.</span></div>' : '') +
       (lean ? '<span class="ro" title="JNN-stats is open, so this window shows only what you need to act; the board, market, players and explanations are in JNN-stats.">with JNN-stats</span><button class="pill" id="jarr" title="JNN-Engine on the left half of the screen, JNN-stats on the right">⇆ Arrange side by side</button>' : '') + '</header>');
     if (J.learnLevel() && !lean) h.push(String(J.roundBanner(d, me)).replace(/\s*Press ⓘ[\s\S]*?⋯ menu\./, ''));
     h.push('<div class="jw' + (lean ? ' lean' : '') + '"><div class="jcol">');
@@ -1223,12 +1235,12 @@
     if (E.gainsFor !== (E.game.raw.actions.length + ':' + E.selHex)) { E.gains = {}; E.gainsFor = E.game.raw.actions.length + ':' + E.selHex; }
     if (!lean) {
       h.push('<section class="card wide jb"><h2>Board</h2>' + mapView(J, d, E.targets) + '</section>');
-      h.push('<section class="card wide"><h2>Stock market</h2>' + J.marketHtml(d, dark, me, (d.gridHist || []).length - 1, m) + '</section>');
+      h.push('<section class="card wide jmk"><h2>Stock market</h2>' + J.marketHtml(d, dark, me, (d.gridHist || []).length - 1, m) + '</section>');
     }
     h.push('</div><div class="jcol">');
     // moves now
     if (!d.finished && t) {
-      h.push('<section class="card' + (myTurn ? ' yt' : '') + '"><h2>' + (myTurn ? 'Your turn' : 'Now') + '</h2><p class="sub">' + esc(t.entity) + (t.desc ? ': ' + esc(t.desc) : '') + '</p>' + movesHtml(d, t, me, myTurn, sup) + '</section>');
+      h.push('<section class="card jnow' + (myTurn ? ' yt' : '') + '"><h2>' + (myTurn ? 'Your turn' : 'Now') + '</h2><p class="sub">' + esc(t.entity) + (t.desc ? ': ' + esc(t.desc) : '') + '</p>' + movesHtml(d, t, me, myTurn, sup) + '</section>');
     }
     if (!lean) {
       // you
@@ -1239,7 +1251,7 @@
         h.push('<section class="card"><h2>You: ' + esc(me) + '</h2><p class="sub">Cash <b>' + esc(m(mp.cash)) + '</b> · value <b>' + esc(m(mp.value)) + '</b> · certificates <b>' + mp.certs + (mp.certLimit ? ' / ' + mp.certLimit : '') + '</b> · place <b>' + (P.indexOf(mp) + 1) + ' of ' + P.length + '</b></p>' +
           (row ? '<div class="tw"><table class="tight"><thead><tr><th style="text-align:left">Company</th><th>Share</th><th>Value</th></tr></thead><tbody>' + Object.keys(row.cells).map(function (cn) { var c = row.cells[cn]; return '<tr><td style="text-align:left">' + esc(cn) + (c.pres ? ' ★' : '') + '</td><td>' + c.pct + '%</td><td>' + esc(m(c.val)) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
           (mine.length ? '<h3 class="rh">Companies you run</h3><div class="tw"><table class="tight"><thead><tr><th style="text-align:left">Company</th><th>Price</th><th>Cash</th><th>Trains</th></tr></thead><tbody>' + mine.map(function (c) { return '<tr><td style="text-align:left">' + sw(c.color) + esc(c.name) + '</td><td>' + esc(c.price != null ? m(c.price) : '–') + '</td><td>' + esc(m(c.cash)) + '</td><td>' + esc(c.trains.map(function (x) { return x.name; }).join(', ') || 'none') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') + '</section>');
-      } else h.push('<section class="card"><h2>You</h2><p class="sub">Pick your name under <b>I am</b> in the JNN-stats ⋯ menu; JNN-Engine uses the same setting.</p></section>');
+      } else h.push('<section class="card"><h2>You</h2><p class="sub">Pick your name under <b>I am</b> at the top of this window. JNN-stats uses the same setting.</p></section>');
       // the turn explained (Learning mode), after the short cards so the moves stay near the top
       if (!d.finished && t && J.learnLevel()) E.turnCard = String(J.yourTurnHtml(d, me, m)).replace(/<p[^>]*>Make the move [^<]*<\/p>/, ''); else E.turnCard = '';
       // players
@@ -1265,6 +1277,8 @@
     bindMap();
     var tks = Object.keys(E.targets || {}); var auto = tks.length === 1 ? tks[0] : (E.selHex && E.targets && E.targets[E.selHex] ? E.selHex : null);
     if (auto && doc.getElementById('hexopts')) { try { showHexOptions(J, auto); } catch (e) {} }
+    var jme = doc.getElementById('jme'); if (jme) jme.onchange = function () { setMe(J, this.value); draw(J); };
+    var jle = doc.getElementById('jlearn'); if (jle) jle.onchange = function () { try { localStorage.setItem('xxStats.learn', this.value); } catch (e) {} draw(J); };
     doc.onkeydown = function (ev) {
       if (!E.ghost || doc.getElementById('cbox') || /input|textarea/i.test((ev.target || {}).tagName || '')) return;
       if (ev.key === 'ArrowLeft') { turnGhost(-1); ev.preventDefault(); }
