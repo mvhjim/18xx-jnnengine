@@ -1,1 +1,1 @@
-window.__jnnEngineLatest = '0.6.3';
+window.__jnnEngineLatest = '0.7.0';

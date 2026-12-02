@@ -1,6 +1,20 @@
 # Changelog
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow [Semantic Versioning](https://semver.org).
 
+## [0.7.0] - 2026-12-02 (beta)
+
+A map tranche, after a fresh check before learning The Old Prince 1871.
+
+### Added
+- **One large map you click on.** The Board is now the map you build on: the possible hexes are outlined on it (no more small second map), and it shows the **track already laid**, **town and city names**, **what each stop pays** (e.g. 20 or 20/80) and **terrain costs** (≈ water, ▲ mountains). Names and values appear as you zoom in. Beside JNN-stats, the same map appears in the moves panel when you build or run trains.
+- **Zoom and pan:** scroll on the map to zoom where the mouse is, drag to move, + / − / Fit buttons. Picking a hex in the list zooms to it. The view is kept when the window redraws.
+- **Ghost tile:** pick a tile and it appears on the map where it would go. Turn it with ⟲ ⟳, the arrow keys or R; Enter lays it (you still see what happens before anything is sent), Esc cancels. One button per tile instead of one per way of turning it.
+- **What a tile earns:** 💰 *This way* works out, with the site's own route finder on a copy, how much more the company's best routes would earn this round with the tile on the map turned as shown (about 15 seconds); *💰 What does each tile earn this round?* tries every tile and every way to turn it and marks the best (a few minutes on a big map). A quick search can miss a gain, so a tile never shows a loss.
+- **Routes on the map:** *Find the best routes* draws each train's route on the map in its own colour with its revenue, and zooms to them.
+
+### Checked
+- Fresh sweep of a whole finished Old Prince game (48 points: auction, stock rounds, splits and their choices, tiles, stations, routes, dividends, trains, buying a private company, game over): no errors, no broken texts, no empty panels. Side by side with JNN-stats: no overflow, lean view correct.
+
 ## [0.6.3] - 2026-11-16 (beta)
 
 ### Fixed
