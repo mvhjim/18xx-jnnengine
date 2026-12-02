@@ -829,6 +829,14 @@
     var end = function () { if (drag && drag.moved) E.dragged = Date.now(); drag = null; };
     el.addEventListener('pointerup', end); el.addEventListener('pointerleave', end);
     Array.prototype.forEach.call(el.parentNode.querySelectorAll('[data-z]'), function (b) { b.onclick = function () { var z = b.getAttribute('data-z'); if (z === 'fit') { E.vb = F.slice(); apply(); } else zoom(z === 'in' ? 1 / 1.4 : 1.4); }; });
+    // show a set of hexes (e.g. the routes) with some room around them
+    E.zoomToHexes = function (ids) {
+      var P = E.J.hexPositions(E.d, 26), pts = ids.map(function (id) { return P.pos[id]; }).filter(Boolean); if (!pts.length) return;
+      var x0 = Math.min.apply(null, pts.map(function (p) { return p[0]; })) - 40, x1 = Math.max.apply(null, pts.map(function (p) { return p[0]; })) + 40;
+      var y0 = Math.min.apply(null, pts.map(function (p) { return p[1]; })) - 40, y1 = Math.max.apply(null, pts.map(function (p) { return p[1]; })) + 40;
+      var ar = F[2] / F[3], ww = Math.max(x1 - x0, (y1 - y0) * ar, F[2] / 8); ww = Math.min(ww, F[2]); var hh = ww / ar;
+      E.vb = [(x0 + x1) / 2 - ww / 2, (y0 + y1) / 2 - hh / 2, ww, hh]; clamp(); apply();
+    };
     E.zoomTo = function (id) { var P = E.J.hexPositions(E.d, 26), c = P.pos[id]; if (!c) return; if (E.vb[2] > F[2] / 2) { var nw = F[2] / 2.5, nh = nw * F[3] / F[2]; E.vb = [c[0] - nw / 2, c[1] - nh / 2, nw, nh]; } else { E.vb[0] = c[0] - E.vb[2] / 2; E.vb[1] = c[1] - E.vb[3] / 2; } clamp(); apply(); };
   }
   // ghost tile controls: pick a tile, see it on the map, turn it, then lay it
@@ -913,7 +921,7 @@
       findRoutes(J, function (r, err) {
         b.disabled = false; b.textContent = 'Find the best routes again';
         if (!r) { out.innerHTML = '<p class="bad">' + esc(err) + '</p>'; return; }
-        E.routesShown = r.list; refreshMap();
+        E.routesShown = r.list; refreshMap(); if (E.zoomToHexes) E.zoomToHexes([].concat.apply([], r.list.map(function (x) { return x.stops; })));
         var i = E.opts.length; E.opts.push({ group: 'Run trains', label: 'Run these routes (' + r.total + ')', h: r.h });
         out.innerHTML = '<ul>' + r.list.map(function (x, ix) { return '<li><b style="color:' + ROUTE_COL[ix % ROUTE_COL.length] + '">' + esc(x.train) + '</b>: ' + esc(x.stops.join('–')) + ' = ' + esc(String(x.rev)) + '</li>'; }).join('') + '</ul><button class="pill jmv" data-i="' + i + '">Run these routes (total ' + esc(String(r.total)) + ')</button>';
       });
