@@ -10,7 +10,7 @@ Thank you for trying JNN-Engine. It is a second window for playing on [18xx.game
 
 ## Setting up (two minutes)
 
-1. Create a bookmark in your browser and paste the text of [bookmarklet.txt](../bookmarklet.txt) as its address (URL). Name it "JNN-Engine".
+1. Create a bookmark in your browser and paste the text of [bookmarklet.txt](../bookmarklet.txt) as its address (URL). Name it "JNN-Engine". (If you made the bookmark before 2 December 2026, make it again: the new one always loads the latest release.)
 2. Do the same with [18xx-JNNstats' bookmarklet](https://github.com/mvhjim/18xx-jnnstats/blob/main/bookmarklet.txt) if you want the stats window too.
 3. Open one of your games on 18xx.games and click the bookmark. Allow pop-ups for 18xx.games if the browser asks.
 4. In the JNN-stats ⋯ menu, pick your name under **I am**. If you are new to the title, switch **Learning mode** on (beginner or intermediate).

@@ -1,6 +1,18 @@
 # Changelog
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow [Semantic Versioning](https://semver.org).
 
+## [0.8.1] - 2026-12-02 (beta)
+
+From a last check before playing.
+
+### Fixed
+- **The bookmark could load an old JNN-Engine for hours after a release:** the CDN kept serving an old copy of the latest code even after it was told to refresh. The bookmark now reads the small version file first and loads exactly that release, which never goes stale. **Make the bookmark again from [bookmarklet.txt](bookmarklet.txt)**. Older bookmarks also switch to the current release by themselves once they get this version.
+- **No more freeze after each move:** the working copy of the game (for the map, tile and station choices) was replayed from the start after every move, about 2.5–4 seconds on a long game. It now follows new moves one by one (about 0.05 seconds).
+- Buttons under the ghost tile no longer wrap onto two lines in a narrow window.
+
+### Checked
+- Light and dark theme; the map during a stock round (no outlines, details on hover) and at the end of a game; the ghost tile keeps its tile and turn through a redraw; no errors.
+
 ## [0.8.0] - 2026-12-02 (beta)
 
 The rest of the map tranche.
