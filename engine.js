@@ -780,6 +780,28 @@
     var trk = '<g class="trk" pointer-events="none">' + tr.join('') + '</g>', ci = svg.indexOf('<circle');
     if (ci > 0) svg = svg.slice(0, ci) + trk + svg.slice(ci); else ov.push(trk);
     ov.push('<g class="det" pointer-events="none">' + det.join('') + '</g>');
+    // M4 network: dim what the acting company cannot reach, ring its stations
+    var ne = netEntity(); E.net = null;
+    if (ne && E.netOn) {
+      E.net = networkHexes(g, ne); var dimmed = [];
+      Object.keys(P.pos).forEach(function (id) { if (!E.net[id]) dimmed.push('<polygon points="' + poly(P.pos[id][0], P.pos[id][1], u) + '"/>'); });
+      var ccol = '#2e9e5b'; try { (d.corps || []).forEach(function (cc) { if (cc.name === os(ne.$name())) ccol = cc.color || ccol; }); } catch (e) {}
+      ov.push('<g class="dim" pointer-events="none">' + dimmed.join('') + '</g>');
+      ov.push('<g pointer-events="none">' + Object.keys(E.net).filter(function (id) { return E.net[id] === 2 && P.pos[id]; }).map(function (id) { return '<polygon points="' + poly(P.pos[id][0], P.pos[id][1], u - 3) + '" fill="none" stroke="' + ccol + '" stroke-width="3"/>'; }).join('') + '</g>');
+    }
+    // M8 stations with letters, readable when zoomed in (and in any colour)
+    var tk = [];
+    arr(g.$hexes()).forEach(function (hx) { var id = os(hx.$id()), c = P.pos[id]; if (!c) return; arr(call(call(hx, 'tile'), 'cities')).forEach(function (ct, ci, A) {
+      var names = arr(call(ct, 'tokens')).filter(function (t) { return !nil(t); }).map(function (t) { return os(call(call(t, 'corporation'), 'name')); }); if (!names.length) return;
+      tk.push('<text class="tl" x="' + c[0].toFixed(1) + '" y="' + (c[1] + u * 0.42 + ci * 5).toFixed(1) + '" text-anchor="middle">' + esc((A.length > 1 ? (ci + 1) + ': ' : '') + names.join(' · ')) + '</text>'); }); });
+    ov.push('<g class="det" pointer-events="none">' + tk.join('') + '</g>');
+    // M7 distances in hexes from a chosen hex
+    if (E.distFrom && P.pos[E.distFrom]) {
+      var mx = longestH(g) || 6, dd = hexDistances(P, E.distFrom, mx);
+      ov.push('<g class="dist" pointer-events="none">' + Object.keys(dd).map(function (id) { var c = P.pos[id]; return (dd[id] ? '<circle cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="7.5"/><text x="' + c[0].toFixed(1) + '" y="' + (c[1] + 2.6).toFixed(1) + '" text-anchor="middle">' + dd[id] + '</text>' : '<polygon class="from" points="' + poly(c[0], c[1], u - 2) + '"/>'); }).join('') + '</g>');
+    }
+    // M6 an invisible area per hex, for details on hover
+    ov.push('<g class="his">' + Object.keys(P.pos).map(function (id) { return '<polygon class="hi" data-hex="' + esc(id) + '" points="' + poly(P.pos[id][0], P.pos[id][1], u) + '"/>'; }).join('') + '</g>');
     Object.keys(targets || {}).forEach(function (id) { var c = P.pos[id]; if (!c) return; ov.push('<polygon class="hx' + (E.selHex === id ? ' sel' : '') + '" data-hex="' + esc(id) + '" data-k="' + targets[id] + '" points="' + poly(c[0], c[1], u - 2) + '"><title>' + esc(id + (targets[id].indexOf('t') >= 0 ? ': tile' : '') + (targets[id].indexOf('s') >= 0 ? ': station' : '')) + '</title></polygon>'); });
     // the ghost: the chosen tile, in the chosen rotation, where it would go
     if (E.ghost && P.pos[E.ghost.hex]) {
@@ -797,8 +819,49 @@
     var vb = (svg.match(/viewBox="([^"]+)"/) || [])[1]; E.mapFull = vb ? vb.split(/\s+/).map(Number) : null;
     return svg.replace(/^<svg /, '<svg id="jmap" ').replace(/style="max-width:[^"]*"/, '');
   }
+  // ---------- Network, hex details, distances, readable stations (M4, M6, M7, M8) ---------------
+  function netEntity() { var e = E.ms && E.ms.ent; return e && truthy(call(e, 'corporation?')) ? e : null; }
+  // hexes the acting company can reach with its track from its stations
+  function networkHexes(g, ent) {
+    var out = {};
+    try { var gr = has(g, 'token_graph_for_entity') ? g.$token_graph_for_entity(ent) : g.$graph(); arr(gr.$connected_hexes(ent).$keys()).forEach(function (h) { out[os(h.$id())] = 1; }); } catch (e) {}
+    try { arr(call(ent, 'tokens')).forEach(function (t) { var c = call(t, 'city'); if (c && truthy(call(t, 'used'))) out[os(call(call(c, 'hex'), 'id'))] = 2; }); } catch (e) {}
+    return out;
+  }
+  // neighbours by position, for distances counted in hexes (H trains in The Old Prince 1871)
+  function hexDistances(P, from, max) {
+    var ids = Object.keys(P.pos), d = {}, q = [from], lim = 26 * Math.sqrt(3) * 1.15; d[from] = 0;
+    while (q.length) { var a = q.shift(); if (d[a] >= max) continue; var pa = P.pos[a];
+      ids.forEach(function (b) { if (d[b] != null) return; var pb = P.pos[b]; if (Math.abs(pa[0] - pb[0]) + Math.abs(pa[1] - pb[1]) > lim * 1.5) return; if (Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) <= lim) { d[b] = d[a] + 1; q.push(b); } }); }
+    return d;
+  }
+  function longestH(g) { var m = 0; try { arr(g.$depot().$trains()).concat([].concat.apply([], arr(g.$corporations()).map(function (c) { return arr(call(c, 'trains')); }))).forEach(function (t) { var n = os(call(t, 'name')), mm = /^(\d+)\s*H$/i.exec(n); if (mm) m = Math.max(m, +mm[1]); }); } catch (e) {} return m; }
+  // everything worth knowing about one hex, in plain words
+  function hexInfo(g, id) {
+    var hx = g.$hex_by_id(id), tl = call(hx, 'tile'), money = function (v) { try { return os(g.$format_currency(v)); } catch (e) { return String(v); } }, L = [];
+    var nm = os(call(hx, 'location_name')); L.push('<b>' + esc(id + (nm ? ' ' + nm : '')) + '</b>');
+    if (tl) { var col = os(call(tl, 'color')); L.push('Tile ' + esc(os(call(tl, 'name'))) + (col ? ' (' + esc(col) + ')' : '')); }
+    arr(call(tl, 'cities')).forEach(function (c, i, A) {
+      var v = stopValue(c), toks = arr(call(c, 'tokens')).map(function (t) { return nil(t) ? null : os(call(call(t, 'corporation'), 'name')); });
+      var free = toks.filter(function (x) { return x === null; }).length, taken = toks.filter(Boolean), res = arr(call(c, 'reservations')).filter(function (r) { return !nil(r); }).map(function (r) { return os(call(r, 'name')); });
+      L.push((A.length > 1 ? 'City ' + (i + 1) : 'City') + (v ? ': pays ' + esc(v) : '') + ' · stations: ' + (taken.length ? esc(taken.join(', ')) : 'none') + (free ? ' · ' + free + ' free' : ' · full') + (res.length ? ' · kept for ' + esc(res.join(', ')) : ''));
+    });
+    arr(call(tl, 'towns')).forEach(function (t) { var v = stopValue(t); L.push('Town' + (v ? ': pays ' + esc(v) : '')); });
+    arr(call(tl, 'offboards')).forEach(function (o) { var v = stopValue(o); L.push('Off-board area' + (v ? ': pays ' + esc(v) + ' (by phase)' : '')); });
+    var cost = 0, kinds = []; try { arr(call(tl, 'upgrades')).forEach(function (u) { cost += num(call(u, 'cost')) || 0; kinds = kinds.concat(arr(call(u, 'terrains')).map(os)); }); } catch (e) {}
+    if (cost) L.push('Building here costs ' + esc(money(cost)) + (kinds.length ? ' (' + esc(kinds.join(', ')) + ')' : ''));
+    var k = (E.targets || {})[id]; if (k) L.push('<span class="ok">Now: ' + (k.indexOf('t') >= 0 ? 'you can lay a tile here' : '') + (k.indexOf('t') >= 0 && k.indexOf('s') >= 0 ? ' or ' : '') + (k.indexOf('s') >= 0 ? 'you can place a station here' : '') + '</span>');
+    var ne = netEntity(); if (ne && E.netOn) L.push((E.net && E.net[id] ? (E.net[id] === 2 ? esc(os(call(ne, 'name'))) + ' has a station here' : esc(os(call(ne, 'name'))) + ' can reach this hex') : esc(os(call(ne, 'name'))) + ' cannot reach this hex yet'));
+    return L.join('<br>');
+  }
   function mapView(J, d, targets) {
-    return '<div class="mapw"><div class="mapz"><button class="pill" data-z="in" title="Zoom in (or scroll on the map)">+</button><button class="pill" data-z="out" title="Zoom out">−</button><button class="pill" data-z="fit" title="Whole map">Fit</button><span class="note">scroll to zoom · drag to move · names and values show when you zoom in</span></div>' + mapSvg(J, d, targets) + '</div>';
+    var ne = netEntity(); if (E.netOn == null) E.netOn = true;
+    return '<div class="mapw"><div id="hinfo" class="hinfo" hidden></div><div class="mapz">' + (ne ? '<button class="pill' + (E.netOn ? ' on' : '') + '" id="m-net" title="Dim what ' + esc(os(ne.$name())) + ' cannot reach; ring its stations">🕸 ' + esc(os(ne.$name())) + '\'s network</button>' : '') +
+      (E.distFrom ? '<button class="pill on" id="m-dist" title="Hide the distances">📏 from ' + esc(E.distFrom) + ' ✕</button>' : '') + '<button class="pill" data-z="in" title="Zoom in (or scroll on the map)">+</button><button class="pill" data-z="out" title="Zoom out">−</button><button class="pill" data-z="fit" title="Whole map">Fit</button><span class="note">scroll to zoom · drag to move · zoom in for names, values and station letters · point at a hex for details, click one for more</span></div>' + mapSvg(J, d, targets) + '</div>';
+  }
+  function refreshControls() {
+    var doc = w.document, z = doc.querySelector('.mapz'); if (!z || !E.J || !E.d) return;
+    var tmp = doc.createElement('div'); tmp.innerHTML = mapView(E.J, E.d, E.targets || {}); var nz = tmp.querySelector('.mapz'); z.parentNode.replaceChild(nz, z); bindMap();
   }
   function refreshMap() {
     var doc = w.document, el = doc.getElementById('jmap'); if (!el || !E.J || !E.d) return;
@@ -819,15 +882,37 @@
     var clamp = function () { E.vb[0] = Math.max(F[0] - E.vb[2] * 0.25, Math.min(F[0] + F[2] - E.vb[2] * 0.75, E.vb[0])); E.vb[1] = Math.max(F[1] - E.vb[3] * 0.25, Math.min(F[1] + F[3] - E.vb[3] * 0.75, E.vb[1])); };
     var toSvg = function (ev) { var r = el.getBoundingClientRect(); return [E.vb[0] + (ev.clientX - r.left) / r.width * E.vb[2], E.vb[1] + (ev.clientY - r.top) / r.height * E.vb[3]]; };
     apply();
+    var box = el.parentNode.querySelector('#hinfo'), lastHex = null;
+    if (!el.__jb) { el.__jb = 1;
     el.addEventListener('wheel', function (ev) { ev.preventDefault(); var p = toSvg(ev); zoom(ev.deltaY > 0 ? 1.2 : 1 / 1.2, p[0], p[1]); }, { passive: false });
     var drag = null;
     el.addEventListener('pointerdown', function (ev) { drag = { x: ev.clientX, y: ev.clientY, vb: E.vb.slice(), moved: false }; });
+    var showInfo = function (id, ev, pin) {
+      if (!box) return; if (!id) { if (!E.pinInfo) box.hidden = true; lastHex = null; return; }
+      if (id !== lastHex || pin) { lastHex = id; var g = qgame(E.J); box.innerHTML = hexInfo(g, id) + (pin ? '<div class="cbb"><button class="pill" data-dist="' + esc(id) + '">📏 Distances from here</button><button class="pill" id="hi-x">Close</button></div>' : ''); }
+      var r = el.parentNode.getBoundingClientRect(); box.hidden = false;
+      var x = ev.clientX - r.left + 14, y = ev.clientY - r.top + 14; if (x > r.width - 260) x = Math.max(4, ev.clientX - r.left - 270);
+      box.style.left = x + 'px'; box.style.top = y + 'px';
+    };
+    el.addEventListener('pointermove', function (ev) { if (drag && drag.moved) return; if (E.pinInfo) return; var t = ev.target.closest && ev.target.closest('[data-hex]'); showInfo(t && t.getAttribute('data-hex'), ev); });
+    el.addEventListener('mouseleave', function () { if (!E.pinInfo && box) box.hidden = true; });
+    el.addEventListener('click', function (ev) {
+      if (E.dragged && Date.now() - E.dragged < 250) return;
+      var t = ev.target.closest && ev.target.closest('.hi'); if (!t || ev.target.closest('.hx')) return;
+      E.pinInfo = t.getAttribute('data-hex'); showInfo(E.pinInfo, ev, true);
+    });
+    if (box && !box.__jb) box.__jb = 1, box.addEventListener('click', function (ev) {
+      var dz = ev.target.getAttribute && ev.target.getAttribute('data-dist');
+      if (dz) { E.distFrom = dz; E.pinInfo = null; box.hidden = true; refreshMap(); refreshControls(); return; }
+      if (ev.target.id === 'hi-x') { E.pinInfo = null; box.hidden = true; }
+    });
     el.addEventListener('pointermove', function (ev) {
       if (!drag) return; var dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
       drag.moved = true; var r = el.getBoundingClientRect(); E.vb = [drag.vb[0] - dx / r.width * drag.vb[2], drag.vb[1] - dy / r.height * drag.vb[3], drag.vb[2], drag.vb[3]]; clamp(); apply();
     });
     var end = function () { if (drag && drag.moved) E.dragged = Date.now(); drag = null; };
     el.addEventListener('pointerup', end); el.addEventListener('pointerleave', end);
+    }
     Array.prototype.forEach.call(el.parentNode.querySelectorAll('[data-z]'), function (b) { b.onclick = function () { var z = b.getAttribute('data-z'); if (z === 'fit') { E.vb = F.slice(); apply(); } else zoom(z === 'in' ? 1 / 1.4 : 1.4); }; });
     // show a set of hexes (e.g. the routes) with some room around them
     E.zoomToHexes = function (ids) {
@@ -1083,6 +1168,10 @@
     '.mapw svg{width:100%;height:auto;max-height:78vh;touch-action:none;cursor:grab;display:block}.mapw svg:active{cursor:grabbing}.mapz{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:0 0 4px}.mapz .note{margin-left:6px}',
     '.det .dn,.det .dv{display:none}.zd .det .dn,.zd .det .dv{display:inline}.det .dn{font-size:4.4px;fill:var(--text-primary);paint-order:stroke;stroke:var(--surface-0);stroke-width:1.2px}.dv rect{fill:#fff;stroke:#333;stroke-width:.4}.dv text{font-size:5.4px;fill:#111;font-weight:700}.det .dc{font-size:5px;fill:#7fb2dd;font-weight:700;paint-order:stroke;stroke:var(--surface-0);stroke-width:1px}',
     '.tilebtn{position:relative}.gain{position:absolute;top:2px;right:2px;font-size:11px;font-weight:700;background:var(--surface-0);border:1px solid var(--grid);border-radius:6px;padding:0 4px}.gain.top{border-color:#2e9e5b;color:#2e9e5b}.tgr{margin:6px 0}.rlab{font-size:6px;font-weight:700;paint-order:stroke;stroke:#000;stroke-width:1.5px}',
+    '.mapw{position:relative}.hinfo{position:absolute;z-index:5;max-width:260px;background:var(--surface-1, #222);border:1px solid var(--grid);border-radius:8px;padding:6px 8px;font-size:12px;line-height:1.45;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:auto}.hinfo .ok{color:#2e9e5b}.hinfo .cbb{margin-top:5px}',
+    '.hi{fill:transparent;cursor:help}.dim polygon{fill:#000;fill-opacity:.5}.pill.on{border-color:#2e9e5b;color:#2e9e5b}',
+    '.det .tl{display:none}.zd .det .tl{display:inline}.det .tl{font-size:4.6px;font-weight:700;fill:#fff;paint-order:stroke;stroke:#000;stroke-width:1.3px}',
+    '.dist circle{fill:#ffd43b;fill-opacity:.9;stroke:#000;stroke-width:.6}.dist text{font-size:8px;font-weight:700;fill:#111}.dist .from{fill:none;stroke:#ffd43b;stroke-width:3}',
     '.ghc{margin:6px 0;padding:6px 8px;border:1px solid #2e9e5b;border-radius:8px}.ghc .cbb{margin:4px 0}',
     '.pick svg{width:100%;height:auto}.hx{fill:rgba(57,135,229,.28);stroke:#3987e5;stroke-width:3.5;cursor:pointer}.hx:hover{fill:rgba(57,135,229,.38)}.hx.sel{fill:rgba(46,158,91,.4);stroke:#2e9e5b;stroke-width:3}',
     '.hxchips{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}.hxchip{background:transparent;border:1px solid var(--grid);color:var(--text-secondary);border-radius:999px;padding:2px 8px;font-size:11px;cursor:pointer}.hxchip:hover,.hxchip.sel{border-color:#3987e5;color:var(--text-primary)}',
@@ -1171,6 +1260,8 @@
       if (ev.target.id === 'gh-l' || ev.target.id === 'gh-r') { turnGhost(ev.target.id === 'gh-r' ? 1 : -1); return; }
       if (ev.target.id === 'gh-ok') { if (E.ghost) confirmBox(J, E.ghost.rots[E.ghost.ri]); return; }
       if (ev.target.id === 'gh-x') { setGhost(J, null); return; }
+      if (ev.target.id === 'm-net') { E.netOn = !E.netOn; refreshMap(); refreshControls(); return; }
+      if (ev.target.id === 'm-dist') { E.distFrom = null; refreshMap(); refreshControls(); return; }
       if (ev.target.id === 'tg-run') { evalTiles(J, ev.target.getAttribute('data-hex')); return; }
       if (ev.target.id === 'gh-earn' && E.ghost) { ev.target.disabled = true; ev.target.textContent = 'Working…'; evalTiles(J, E.ghost.hex, E.ghost.rots[E.ghost.ri]); return; }
       var hx = ev.target.closest && ev.target.closest('.hx, .hxchip');
