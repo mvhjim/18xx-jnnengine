@@ -675,7 +675,7 @@
         if (cost) { costNote = ' (terrain ' + money(cost) + (bp != null && cost > bp ? ', more than the company has' : '') + ')'; tooDear = bp != null && cost > bp; }
         rots.forEach(function (r) {
           var h = { type: 'lay_tile', entity: ej.entity, entity_type: ej.entity_type, hex: hexId, tile: os(tile.$id()), rotation: r };
-          out.push({ group: 'Tile on ' + hexId, label: 'Tile ' + os(tile.$name()) + ' on ' + hexId + (rots.length > 1 ? ', turned ' + (rots.indexOf(r) + 1) + ' of ' + rots.length : '') + costNote, h: h, svg: tileSvg(tile, r, os(call(hex, 'layout')) || 'flat'), unsure: tooDear });
+          out.push({ group: 'Tile on ' + hexId, label: 'Tile ' + os(tile.$name()) + ' on ' + hexId + costNote, h: h, svg: tileSvg(tile, r, os(call(hex, 'layout')) || 'flat'), unsure: tooDear });
         });
       });
     }
@@ -834,7 +834,7 @@
   function ghostControls() {
     var gh = E.ghost; if (!gh) return '';
     var o = E.opts[gh.rots[gh.ri]];
-    return '<div class="ghc"><b>' + esc(o.label.replace(/, turned \d+ of \d+/, '').replace(/ on [A-Z]+\d+/, '')) + '</b> on ' + esc(gh.hex) + (gh.rots.length > 1 ? ' · rotation ' + (gh.ri + 1) + ' of ' + gh.rots.length : '') +
+    return '<div class="ghc"><b>' + esc(o.label.replace(/, turned \d+ of \d+/, '').replace(/ on [A-Z]+\d+/, '')) + '</b> on ' + esc(gh.hex) + (gh.rots.length > 1 ? ' · way ' + (gh.ri + 1) + ' of ' + gh.rots.length + ' it can be turned' : '') +
       '<div class="cbb">' + (gh.rots.length > 1 ? '<button class="pill" id="gh-l" title="Turn (← or R)">⟲</button><button class="pill" id="gh-r" title="Turn (→ or R)">⟳</button>' : '') +
       '<button class="pill go" id="gh-ok" title="Enter">Lay this tile</button><button class="pill" id="gh-x" title="Esc">Cancel</button></div><p class="note">Turn it with the buttons, the arrow keys or R; Enter lays it, Esc cancels. You will still see what happens before anything is sent.</p></div>';
   }
