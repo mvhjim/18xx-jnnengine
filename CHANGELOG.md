@@ -1,6 +1,16 @@
 # Changelog
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow [Semantic Versioning](https://semver.org).
 
+## [0.8.0] - 2026-12-02 (beta)
+
+The rest of the map tranche.
+
+### Added
+- **Your company's network:** while a company operates, the map dims every hex it cannot reach with its track and rings the hexes with its stations. Switch it off and on with *🕸 network* above the map.
+- **Hex details:** point at any hex for its name, tile, what each city, town or off-board area pays (by phase), the stations in each city and free spots, spots kept for a company's home, what building there costs, whether you can build there now and whether the company can reach it. Click a hex to keep the details open.
+- **Distances in hexes:** in the details of a hex, *📏 Distances from here* numbers every hex by how many hexes away it is, as far as the longest H train in the game (The Old Prince 1871, 1849) or 6. Remove them with the *from …* button above the map.
+- **Readable stations:** when you zoom in, each city shows the letters of the companies with a station there, so it does not depend on colour alone.
+
 ## [0.7.0] - 2026-12-02 (beta)
 
 A map tranche, after a fresh check before learning The Old Prince 1871.
