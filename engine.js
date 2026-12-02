@@ -835,7 +835,7 @@
   function ghostControls() {
     var gh = E.ghost; if (!gh) return '';
     var o = E.opts[gh.rots[gh.ri]];
-    var gn = E.gains && E.gains[gh.rots[gh.ri]], gtxt = gn == null ? '' : ' · this way the routes earn ' + (gn >= 0 ? '+' : '') + gn + ' this round';
+    var gn = E.gains && E.gains[gh.rots[gh.ri]], gtxt = gn == null ? '' : gn > 0 ? ' · this way the best routes earn about ' + gn + ' more this round' : ' · this way adds nothing to this round\'s best routes';
     return '<div class="ghc"><b>' + esc(o.label.replace(/, turned \d+ of \d+/, '').replace(/ on [A-Z]+\d+/, '')) + '</b> on ' + esc(gh.hex) + (gh.rots.length > 1 ? ' · way ' + (gh.ri + 1) + ' of ' + gh.rots.length + ' it can be turned' : '') + esc(gtxt) +
       '<div class="cbb">' + (gh.rots.length > 1 ? '<button class="pill" id="gh-l" title="Turn (← or R)">⟲</button><button class="pill" id="gh-r" title="Turn (→ or R)">⟳</button>' : '') +
       '<button class="pill go" id="gh-ok" title="Enter">Lay this tile</button><button class="pill" id="gh-x" title="Esc">Cancel</button>' + (w.document.getElementById('tg-run') && gn == null ? '<button class="pill" id="gh-earn" title="About 10 seconds">💰 This way</button>' : '') + '</div><p class="note">Turn it with the buttons, the arrow keys or R; Enter lays it, Esc cancels. You will still see what happens before anything is sent.</p></div>';
@@ -928,7 +928,7 @@
       if (h) { var a = Opal.Engine.Action.Base.$action_from_h(Opal.JSON.$parse(JSON.stringify(h)), g); g = g.$process_action(a, Opal.hash({ add_auto_actions: false })); var ex = call(g, 'exception'); if (ex) return done(null, os(call(ex, 'message')) || 'refused'); }
       var ent = g.$get(etype, eid); if (nil(ent) || !arr(call(ent, 'trains')).length) return done({ total: 0, list: [], routes: [], g: g, ent: ent });
       stop = setTimeout(function () { if (!finished) { finished = true; done(null, 'the route search took too long'); } }, fast ? 20000 : 45000);
-      Opal.Engine.AutoRouter.$new(g).$compute(ent, Opal.hash({ route_timeout: fast ? 2 : 10, path_timeout: fast ? 5 : 30, callback: function (routes) {
+      Opal.Engine.AutoRouter.$new(g).$compute(ent, Opal.hash({ route_timeout: fast === 'base' ? 3 : fast ? 2 : 10, path_timeout: fast === 'base' ? 12 : fast ? 5 : 30, callback: function (routes) {
         if (finished) return; finished = true; clearTimeout(stop);
         try {
           routes = arr(routes);
@@ -960,22 +960,22 @@
     var tick = function () { st.textContent = base == null ? 'working out today\'s routes…' : done + ' of ' + jobs.length + ' checked…'; };
     var show = function () {
       var best = -Infinity; picks.forEach(function (p) { p.best = Math.max.apply(null, p.rots.map(function (i) { return E.gains[i] == null ? -Infinity : E.gains[i]; })); if (p.best > best) best = p.best; });
-      picks.forEach(function (p) { var old = p.b.querySelector('.gain'); if (old) old.remove(); if (p.best === -Infinity) return; var s = doc.createElement('span'); s.className = 'gain' + (p.best === best && best > 0 ? ' top' : ''); s.textContent = (p.best >= 0 ? '+' : '') + money(p.best); p.b.appendChild(s); });
+      picks.forEach(function (p) { var old = p.b.querySelector('.gain'); if (old) old.remove(); if (p.best === -Infinity) return; var s = doc.createElement('span'); s.className = 'gain' + (p.best === best && best > 0 ? ' top' : ''); s.textContent = p.best > 0 ? '+' + money(p.best) : '±0'; p.b.appendChild(s); });
       var gb = doc.getElementById('ghbox'); if (gb && E.ghost) gb.innerHTML = ghostControls();
     };
     tick();
     var withBase = function (go) { if (base != null) return go(); bestRoutes(J, text, null, etype, eid, function (r0, err) {
         if (run !== E.evalRun) return;
         if (!r0) { st.textContent = 'Could not work out the routes: ' + err; if (btn) btn.disabled = false; return; }
-        base = r0.total; E.gainBase = base; E.gainBaseFor = E.game.raw.actions.length; tick(); go(); }, true); };
+        base = r0.total; E.gainBase = base; E.gainBaseFor = E.game.raw.actions.length; tick(); go(); }, 'base'); };
     setTimeout(function () {
       withBase(function () {
         var k = 0;
         (function next() {
           if (run !== E.evalRun) return;
-          if (k >= jobs.length) { st.textContent = 'Routes now earn ' + money(base) + '; the numbers on the tiles are what the best routes would earn more (or less) this round with that tile' + (only == null ? ', the best marked' : ' in the way shown') + '. Later tiles and stations can change it.'; if (btn) btn.disabled = false; show(); return; }
+          if (k >= jobs.length) { st.textContent = 'The best routes now earn ' + money(base) + '; the number on a tile is about how much more they would earn this round with it' + (only == null ? ' (the best is marked)' : ' turned as shown') + '. A quick search can miss a gain; later tiles and stations can change it.'; if (btn) btn.disabled = false; show(); return; }
           var jb = jobs[k++], h = JSON.parse(JSON.stringify(E.opts[jb.i].h));
-          bestRoutes(J, text, h, etype, eid, function (r, err2) { if (run !== E.evalRun) return; E.gains[jb.i] = r ? r.total - base : null; done++; tick(); show(); setTimeout(next, 0); }, true);
+          bestRoutes(J, text, h, etype, eid, function (r, err2) { if (run !== E.evalRun) return; E.gains[jb.i] = r ? Math.max(0, r.total - base) : null; done++; tick(); show(); setTimeout(next, 0); }, true);
         })();
       });
     }, 30);
