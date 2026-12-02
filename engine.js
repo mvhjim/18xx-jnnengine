@@ -838,7 +838,7 @@
     var gn = E.gains && E.gains[gh.rots[gh.ri]], gtxt = gn == null ? '' : ' · this way the routes earn ' + (gn >= 0 ? '+' : '') + gn + ' this round';
     return '<div class="ghc"><b>' + esc(o.label.replace(/, turned \d+ of \d+/, '').replace(/ on [A-Z]+\d+/, '')) + '</b> on ' + esc(gh.hex) + (gh.rots.length > 1 ? ' · way ' + (gh.ri + 1) + ' of ' + gh.rots.length + ' it can be turned' : '') + esc(gtxt) +
       '<div class="cbb">' + (gh.rots.length > 1 ? '<button class="pill" id="gh-l" title="Turn (← or R)">⟲</button><button class="pill" id="gh-r" title="Turn (→ or R)">⟳</button>' : '') +
-      '<button class="pill go" id="gh-ok" title="Enter">Lay this tile</button><button class="pill" id="gh-x" title="Esc">Cancel</button></div><p class="note">Turn it with the buttons, the arrow keys or R; Enter lays it, Esc cancels. You will still see what happens before anything is sent.</p></div>';
+      '<button class="pill go" id="gh-ok" title="Enter">Lay this tile</button><button class="pill" id="gh-x" title="Esc">Cancel</button>' + (w.document.getElementById('tg-run') && gn == null ? '<button class="pill" id="gh-earn" title="About 10 seconds">💰 This way</button>' : '') + '</div><p class="note">Turn it with the buttons, the arrow keys or R; Enter lays it, Esc cancels. You will still see what happens before anything is sent.</p></div>';
   }
   function turnGhost(dir) { var gh = E.ghost; if (!gh || gh.rots.length < 2) return; gh.ri = (gh.ri + dir + gh.rots.length) % gh.rots.length; setGhost(E.J, gh); }
   function setGhost(J, gh) {
@@ -896,7 +896,7 @@
     box.innerHTML = '<div class="mgh">' + esc(hexId + (ln ? ' ' + ln : '')) + (order.length ? ' · pick a tile to see it on the map' : '') + '</div><div class="tiles">' +
       order.map(function (t) { var o = E.opts[byTile[t][0]]; return '<button class="tilebtn tilepick" data-hex="' + esc(hexId) + '" data-rots="' + byTile[t].join(',') + '" title="' + esc(o.label.replace(/, turned \d+ of \d+/, '').replace(/ on [A-Z]+\d+/, '') + (byTile[t].length > 1 ? ' (' + byTile[t].length + ' rotations)' : '')) + '">' + o.svg + '</button>'; }).join('') +
       opts.map(function (o, k) { return o.svg ? '' : '<button class="pill jmv" data-i="' + (base + k) + '">' + esc(o.label) + '</button>'; }).join('') + '</div>' +
-      (order.length && truthy(call(ent, 'corporation?')) ? (arr(call(ent, 'trains')).length ? '<div class="tgr"><button class="pill" id="tg-run" data-hex="' + esc(hexId) + '">💰 What does each tile earn this round?</button> <span class="note" id="tg-st">tries every tile and every way to turn it with the site\'s route finder (takes a little while)</span></div>' : '<p class="note">' + esc(os(call(ent, 'name'))) + ' has no trains yet, so a tile earns nothing this round; think of the routes it will run later.</p>') : '') +
+      (order.length && truthy(call(ent, 'corporation?')) ? (arr(call(ent, 'trains')).length ? '<div class="tgr"><button class="pill" id="tg-run" data-hex="' + esc(hexId) + '">💰 What does each tile earn this round?</button> <span class="note" id="tg-st">tries every tile and every way to turn it with the site\'s route finder: about ' + Math.max(1, Math.round((Object.keys(byTile).reduce(function (a, t) { return a + byTile[t].length; }, 0) + 1) * 8 / 60)) + ' min; pick a tile and use 💰 This way for a quicker answer</span></div>' : '<p class="note">' + esc(os(call(ent, 'name'))) + ' has no trains yet, so a tile earns nothing this round; think of the routes it will run later.</p>') : '') +
       '<div id="ghbox"></div>';
     E.gains = {}; E.evalRun = (E.evalRun || 0) + 1;
     if (E.ghost && E.ghost.hex === hexId && byTile[E.ghost.tile]) {
@@ -928,7 +928,7 @@
       if (h) { var a = Opal.Engine.Action.Base.$action_from_h(Opal.JSON.$parse(JSON.stringify(h)), g); g = g.$process_action(a, Opal.hash({ add_auto_actions: false })); var ex = call(g, 'exception'); if (ex) return done(null, os(call(ex, 'message')) || 'refused'); }
       var ent = g.$get(etype, eid); if (nil(ent) || !arr(call(ent, 'trains')).length) return done({ total: 0, list: [], routes: [], g: g, ent: ent });
       stop = setTimeout(function () { if (!finished) { finished = true; done(null, 'the route search took too long'); } }, fast ? 20000 : 45000);
-      Opal.Engine.AutoRouter.$new(g).$compute(ent, Opal.hash({ route_timeout: fast ? 3 : 10, path_timeout: fast ? 12 : 30, callback: function (routes) {
+      Opal.Engine.AutoRouter.$new(g).$compute(ent, Opal.hash({ route_timeout: fast ? 2 : 10, path_timeout: fast ? 5 : 30, callback: function (routes) {
         if (finished) return; finished = true; clearTimeout(stop);
         try {
           routes = arr(routes);
@@ -950,13 +950,13 @@
     }).join('') + '</g>';
   }
   // try every tile (and every way to turn it) on this hex and see how much the company's best routes would earn
-  function evalTiles(J, hexId) {
+  function evalTiles(J, hexId, only) {
     var doc = w.document, st = doc.getElementById('tg-st'), btn = doc.getElementById('tg-run'); if (!st || !E.ms || !E.ms.ent) return;
     var ent = E.ms.ent, etype = truthy(call(ent, 'corporation?')) ? 'corporation' : truthy(call(ent, 'minor?')) ? 'minor' : null; if (!etype) return;
     var eid = os(call(ent, 'id')), text = JSON.stringify(E.game.raw), money = function (v) { try { return os(qgame(J).$format_currency(v)); } catch (e) { return String(v); } };
     var picks = Array.prototype.map.call(doc.querySelectorAll('.tilepick'), function (b) { return { b: b, rots: b.getAttribute('data-rots').split(',').map(Number) }; });
-    var jobs = []; picks.forEach(function (p) { p.rots.forEach(function (i) { jobs.push({ p: p, i: i }); }); });
-    if (btn) btn.disabled = true; E.gains = E.gains || {}; var base = null, done = 0, run = ++E.evalRun;
+    var jobs = []; picks.forEach(function (p) { p.rots.forEach(function (i) { if ((only == null || i === only) && (E.gains || {})[i] == null) jobs.push({ p: p, i: i }); }); });
+    if (btn) btn.disabled = true; E.gains = E.gains || {}; var base = E.gainBase != null && E.gainBaseFor === E.game.raw.actions.length ? E.gainBase : null, done = 0, run = ++E.evalRun;
     var tick = function () { st.textContent = base == null ? 'working out today\'s routes…' : done + ' of ' + jobs.length + ' checked…'; };
     var show = function () {
       var best = -Infinity; picks.forEach(function (p) { p.best = Math.max.apply(null, p.rots.map(function (i) { return E.gains[i] == null ? -Infinity : E.gains[i]; })); if (p.best > best) best = p.best; });
@@ -964,19 +964,20 @@
       var gb = doc.getElementById('ghbox'); if (gb && E.ghost) gb.innerHTML = ghostControls();
     };
     tick();
-    setTimeout(function () {
-      bestRoutes(J, text, null, etype, eid, function (r0, err) {
+    var withBase = function (go) { if (base != null) return go(); bestRoutes(J, text, null, etype, eid, function (r0, err) {
         if (run !== E.evalRun) return;
         if (!r0) { st.textContent = 'Could not work out the routes: ' + err; if (btn) btn.disabled = false; return; }
-        base = r0.total; E.gainBase = base; tick();
+        base = r0.total; E.gainBase = base; E.gainBaseFor = E.game.raw.actions.length; tick(); go(); }, true); };
+    setTimeout(function () {
+      withBase(function () {
         var k = 0;
         (function next() {
           if (run !== E.evalRun) return;
-          if (k >= jobs.length) { st.textContent = 'Best routes this round with each tile (now ' + money(base) + '); the best is marked. Later tiles and stations can change it.'; if (btn) btn.disabled = false; show(); return; }
+          if (k >= jobs.length) { st.textContent = 'Routes now earn ' + money(base) + '; the numbers on the tiles are what the best routes would earn more (or less) this round with that tile' + (only == null ? ', the best marked' : ' in the way shown') + '. Later tiles and stations can change it.'; if (btn) btn.disabled = false; show(); return; }
           var jb = jobs[k++], h = JSON.parse(JSON.stringify(E.opts[jb.i].h));
           bestRoutes(J, text, h, etype, eid, function (r, err2) { if (run !== E.evalRun) return; E.gains[jb.i] = r ? r.total - base : null; done++; tick(); show(); setTimeout(next, 0); }, true);
         })();
-      }, true);
+      });
     }, 30);
   }
   // self-test for map moves: was the real tile (and rotation) or station among those offered?
@@ -1163,6 +1164,7 @@
       if (ev.target.id === 'gh-ok') { if (E.ghost) confirmBox(J, E.ghost.rots[E.ghost.ri]); return; }
       if (ev.target.id === 'gh-x') { setGhost(J, null); return; }
       if (ev.target.id === 'tg-run') { evalTiles(J, ev.target.getAttribute('data-hex')); return; }
+      if (ev.target.id === 'gh-earn' && E.ghost) { ev.target.disabled = true; ev.target.textContent = 'Working…'; evalTiles(J, E.ghost.hex, E.ghost.rots[E.ghost.ri]); return; }
       var hx = ev.target.closest && ev.target.closest('.hx, .hxchip');
       if (hx) { if (hx.classList.contains('hx') && E.dragged && Date.now() - E.dragged < 250) return; showHexOptions(J, hx.getAttribute('data-hex')); if (hx.classList.contains('hxchip') && E.zoomTo) E.zoomTo(hx.getAttribute('data-hex')); return; }
       if (ev.target.id === 'rr-find') { runRoutesUi(J); return; }
