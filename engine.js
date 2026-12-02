@@ -64,7 +64,7 @@
     'var b=document.getElementById("jnn-paused");if(!ok&&!b&&document.body){b=document.createElement("div");b.id="jnn-paused";b.textContent="\u23f8 Updates paused: the game page was reloaded or closed, so this window no longer follows the game and its buttons do nothing. Go back to the game on 18xx.games and click the JNN-Engine bookmark again.";document.body.appendChild(b);document.body.classList.add("jnnp");if(document.title.indexOf("\u23f8")!==0)document.title="\u23f8 paused \u00b7 "+document.title;}' +
     'else if(ok&&b){b.parentNode.removeChild(b);document.body.classList.remove("jnnp");document.title=document.title.replace(/^\u23f8 paused \u00b7 /,"");}},2000);';
   E.token = Date.now() + '-' + Math.random();
-  try { w.__jnnToken = E.token; w.eval(WATCHDOG); } catch (e) {}
+  try { w.__jnnToken = E.token; if (!w.__jnnWd) { var sc0 = w.document.createElement('script'); sc0.textContent = WATCHDOG; (w.document.head || w.document.documentElement).appendChild(sc0); } } catch (e) {} // an inline script, as the page allows (eval is not allowed)
   function status(msg) { try { w.document.body.innerHTML = '<p style="font:15px system-ui;padding:24px">' + esc(msg) + '</p>'; } catch (e) {} }
 
   // 1. Which JNN-stats release to use: the latest, if its API fits; otherwise the known-good one
