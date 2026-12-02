@@ -18,7 +18,19 @@
  */
 (function () {
   'use strict';
-  var VERSION = '0.8.0';
+  var VERSION = '0.8.1';
+  // Started from @main (an older bookmark)? The CDN can keep serving an old copy of @main for hours, so ask
+  // version.js which release is current and load exactly that one (a release at a fixed version never goes stale).
+  var ME = (document.currentScript && document.currentScript.src) || '';
+  if (/18xx-jnnengine@main\//.test(ME) && window.__jnnEngineHop !== 2) {
+    var tgt0 = window.__jnnEngineTarget, CDN0 = 'https://cdn.jsdelivr.net/gh/mvhjim/18xx-jnnengine@';
+    var add0 = function (src, hop) { window.__jnnEngineHop = hop; window.__jnnEngineTarget = tgt0; var s0 = document.createElement('script'); s0.src = src; s0.onerror = function () { if (hop === 3) add0(ME, 2); }; document.head.appendChild(s0); };
+    var v0 = document.createElement('script'); v0.src = CDN0 + 'main/version.js?t=' + Date.now();
+    v0.onload = function () { var sha = window.__jnnEngineSha; if (sha && /^[0-9a-f]{7,40}$/.test(sha) && window.__jnnEngineLatest && window.__jnnEngineLatest !== VERSION) add0(CDN0 + sha + '/engine.js', 3); else add0(ME, 2); };
+    v0.onerror = function () { add0(ME, 2); };
+    document.head.appendChild(v0); return;
+  }
+  window.__jnnEngineHop = 0;
   var API_MAJOR = '1';                 // the JNN-API major version this code is written for
   var API_MIN = '1.1';                 // the oldest minor version it can use
   var FALLBACK_SHA = '8317a841c453a876c4bd25d8b8a7efc5e017885b';        // a JNN-stats release known to work, used if the latest is incompatible
