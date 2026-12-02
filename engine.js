@@ -509,7 +509,7 @@
     });
     return { title: raw.title, moves: n, found: ok, missingByType: byType, missing: miss, replayed: same2 + '/' + checks.length, replayDiffs: diff, notInEngine: unsup };
   }
-  E._moveOptions = moveOptions; E._mapTargets = mapTargets; E._hexOptions = hexOptions; E._curEntity = curEntity;
+  E._qgame = function () { return qgame(E.J); }; E._moveOptions = moveOptions; E._mapTargets = mapTargets; E._hexOptions = hexOptions; E._curEntity = curEntity;
   // ---------- Working beside JNN-stats -----------------------------------------------------------
   // When the JNN-stats window is open, JNN-Engine shows only what you need to act; the board, market,
   // players, companies and explanations are in JNN-stats. Opened alone, it shows everything.
@@ -613,7 +613,13 @@
   // ---------- Map moves (J4): tiles, stations, routes ------------------------------------------
   var MAPACTS = ['lay_tile', 'place_token', 'run_routes'];
   // a throwaway copy of the game for questions that change tiles (rotations) or run the auto-router
-  function qgame(J) { var n = E.game.raw.actions.length; if (!E.q || E.q.n !== n) E.q = { n: n, g: J.loadGame(JSON.stringify(E.game.raw)) }; return E.q.g; }
+  // the working copy: replaying a long game takes seconds, so new moves are applied to the copy one by one when possible
+  function qgame(J) {
+    var acts = E.game.raw.actions, n = acts.length, q = E.q;
+    if (q && q.n === n && q.lastId === (n ? acts[n - 1].id : 0)) return q.g;
+    if (q && q.n < n && q.n > 0 && acts[q.n - 1] && acts[q.n - 1].id === q.lastId && J.applyActions(q.g, acts.slice(q.n))) { q.n = n; q.lastId = acts[n - 1].id; return q.g; }
+    E.q = { n: n, lastId: n ? acts[n - 1].id : 0, g: J.loadGame(JSON.stringify(E.game.raw)) }; return E.q.g;
+  }
   // the entity whose map moves are shown: the one to act, or a private company whose power is being used
   function mapEntity(g) {
     var c = curEntity(g); if (!E.mapEnt) return c;
@@ -1184,7 +1190,7 @@
     '.hi{fill:transparent;cursor:help}.dim polygon{fill:#000;fill-opacity:.5}.pill.on{border-color:#2e9e5b;color:#2e9e5b}',
     '.det .tl{display:none}.zd .det .tl{display:inline}.det .tl{font-size:4.6px;font-weight:700;fill:#fff;paint-order:stroke;stroke:#000;stroke-width:1.3px}',
     '.dist circle{fill:#ffd43b;fill-opacity:.9;stroke:#000;stroke-width:.6}.dist text{font-size:6px;font-weight:700;fill:#111}.dist .from{fill:none;stroke:#ffd43b;stroke-width:3}',
-    '.ghc{margin:6px 0;padding:6px 8px;border:1px solid #2e9e5b;border-radius:8px}.ghc .cbb{margin:4px 0}',
+    '.ghc{margin:6px 0;padding:6px 8px;border:1px solid #2e9e5b;border-radius:8px}.ghc .cbb{margin:4px 0;flex-wrap:wrap;justify-content:flex-start}button.pill{white-space:nowrap}',
     '.pick svg{width:100%;height:auto}.hx{fill:rgba(57,135,229,.28);stroke:#3987e5;stroke-width:3.5;cursor:pointer}.hx:hover{fill:rgba(57,135,229,.38)}.hx.sel{fill:rgba(46,158,91,.4);stroke:#2e9e5b;stroke-width:3}',
     '.hxchips{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}.hxchip{background:transparent;border:1px solid var(--grid);color:var(--text-secondary);border-radius:999px;padding:2px 8px;font-size:11px;cursor:pointer}.hxchip:hover,.hxchip.sel{border-color:#3987e5;color:var(--text-primary)}',
     'button.pill{background:var(--surface-0);border:1px solid var(--grid);color:var(--text-primary);padding:4px 10px;font-size:12px;cursor:pointer;border-radius:999px}button.pill:hover:not([disabled]){border-color:var(--accent);color:var(--accent)}button.pill[disabled]{opacity:.5;cursor:default}.mg.lr .mgh{color:#d6336c}.pill.jmv.unsure{border-style:dashed}',
@@ -1312,7 +1318,7 @@
       if (E.fixed) return;
       var a = msg && (msg.type ? msg : null); if (!a || !E.game || !E.J) { later(); return; }
       var last = E.game.raw.actions.length ? E.game.raw.actions[E.game.raw.actions.length - 1].id : 0;
-      if (a.id === last + 1 && a.type !== 'undo' && a.type !== 'redo' && E.J.applyActions(E.game.g, [a])) { E.game.raw.actions.push(a); E.q = null; draw(E.J); }
+      if (a.id === last + 1 && a.type !== 'undo' && a.type !== 'redo' && E.J.applyActions(E.game.g, [a])) { E.game.raw.actions.push(a); draw(E.J); }
       else later();
     } catch (e) { later(); }
   }
