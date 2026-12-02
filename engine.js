@@ -743,6 +743,108 @@
   }
 
   // the board with the hexes you can click outlined
+  // ---------- The map (M1, M2): one large map with track, names, values, terrain; zoom and pan; ghost tile -------------
+  function mapState(J) {
+    var g = qgame(J), ent = mapEntity(g); if (!ent) return { targets: {}, ma: [], ent: null };
+    var acts = []; try { acts = arr(g.$round().$actions_for(ent)).map(os); } catch (e) {}
+    var ma = MAPACTS.filter(function (a) { return acts.indexOf(a) >= 0; }), t = {};
+    if (ma.indexOf('lay_tile') >= 0 || ma.indexOf('place_token') >= 0) { try { t = mapTargets(g, ent, acts); } catch (e) {} }
+    return { targets: t, ma: ma, ent: ent, acts: acts };
+  }
+  // the value a stop pays, e.g. "20" or "30/50/60" for an off-board area
+  function stopValue(n) {
+    try {
+      var r = call(n, 'revenue'); if (r == null || nil(r)) return '';
+      if (typeof r === 'number') return r ? String(r) : '';
+      if (has(r, 'values')) { var v = arr(r.$values()).map(num).filter(function (x, i, A) { return A.indexOf(x) === i; }); return v.join('/'); }
+    } catch (e) {} return '';
+  }
+  function mapSvg(J, d, targets) {
+    var svg = J.boardSvg(d, null, [], 1400), P = J.hexPositions(d, 26), u = 26, flat = P.flat, ov = [], g = qgame(J), dark = J.isDark(w);
+    var ink = dark ? '#e8e6de' : '#1b1b1b', sc = (u / 100).toFixed(4);
+    var poly = function (cx, cy, r) { var q = []; for (var a = 0; a < 6; a++) { var rad = ((flat ? 0 : 30) + a * 60) * Math.PI / 180; q.push((cx + r * Math.cos(rad)).toFixed(1) + ',' + (cy + r * Math.sin(rad)).toFixed(1)); } return q.join(' '); };
+    var place = function (c) { return 'translate(' + c[0].toFixed(1) + ',' + c[1].toFixed(1) + ') scale(' + sc + ')' + (flat ? '' : ' rotate(30)'); };
+    var tr = [], det = [];
+    arr(g.$hexes()).forEach(function (hx) {
+      var id = os(hx.$id()), c = P.pos[id], tl = call(hx, 'tile'); if (!c || !tl) return;
+      if (E.ghost && E.ghost.hex === id) return; // the ghost tile is drawn instead
+      if (arr(call(tl, 'paths')).length) tr.push('<g transform="' + place(c) + '">' + trackSvg(tl, false, ink) + '</g>');
+      // names, values and terrain costs: details that grow readable as you zoom in
+      var nm = os(call(hx, 'location_name')); if (nm) det.push('<text class="dn" x="' + c[0].toFixed(1) + '" y="' + (c[1] + u * 0.78).toFixed(1) + '" text-anchor="middle">' + esc(nm) + '</text>');
+      var nodes = arr(call(tl, 'cities')).concat(arr(call(tl, 'towns'))), off = arr(call(tl, 'offboards')), v = '';
+      if (nodes.length) v = stopValue(nodes[0]); else if (off.length) v = stopValue(off[0]);
+      if (v) det.push('<g class="dv"><rect x="' + (c[0] - u * 0.62).toFixed(1) + '" y="' + (c[1] - u * 0.78).toFixed(1) + '" width="' + (4 + v.length * 3.6).toFixed(1) + '" height="8" rx="2"/><text x="' + (c[0] - u * 0.62 + 2).toFixed(1) + '" y="' + (c[1] - u * 0.78 + 6.2).toFixed(1) + '">' + esc(v) + '</text></g>');
+      var cost = 0, kind = ''; try { arr(call(tl, 'upgrades')).forEach(function (up) { cost += num(call(up, 'cost')) || 0; var tt = arr(call(up, 'terrains')).map(os).join(' '); if (/water|river|lake|sea/.test(tt)) kind = '≈'; else if (/mountain|hill/.test(tt) && !kind) kind = '▲'; }); } catch (e) {}
+      if (cost) det.push('<text class="dc" x="' + (c[0] + u * 0.42).toFixed(1) + '" y="' + (c[1] + u * 0.42).toFixed(1) + '" text-anchor="middle">' + (kind || '$') + cost + '</text>');
+    });
+    var trk = '<g class="trk" pointer-events="none">' + tr.join('') + '</g>', ci = svg.indexOf('<circle');
+    if (ci > 0) svg = svg.slice(0, ci) + trk + svg.slice(ci); else ov.push(trk);
+    ov.push('<g class="det" pointer-events="none">' + det.join('') + '</g>');
+    // the ghost: the chosen tile, in the chosen rotation, where it would go
+    if (E.ghost && P.pos[E.ghost.hex]) {
+      try {
+        var gh = E.ghost, o = E.opts[gh.rots[gh.ri]], tile = null;
+        if (!o || !o.h || o.h.tile !== gh.tile || o.h.hex !== gh.hex) throw new Error('stale');
+        arr(g.$tiles()).forEach(function (t) { if (!tile && os(t.$id()) === o.h.tile) tile = t; });
+        if (tile) { tile['$rotate!'](o.h.rotation); var c2 = P.pos[gh.hex];
+          ov.push('<g class="ghost" pointer-events="none" transform="' + place(c2) + '"><polygon points="100,0 50,86.6 -50,86.6 -100,0 -50,-86.6 50,-86.6" fill="' + (TILE_COL[os(call(tile, 'color'))] || '#ddd') + '" fill-opacity=".92" stroke="#2e9e5b" stroke-width="9"/>' + trackSvg(tile, true) + '</g>'); }
+      } catch (e) {}
+    }
+    Object.keys(targets || {}).forEach(function (id) { var c = P.pos[id]; if (!c) return; ov.push('<polygon class="hx' + (E.selHex === id ? ' sel' : '') + '" data-hex="' + esc(id) + '" data-k="' + targets[id] + '" points="' + poly(c[0], c[1], u - 2) + '"><title>' + esc(id + (targets[id].indexOf('t') >= 0 ? ': tile' : '') + (targets[id].indexOf('s') >= 0 ? ': station' : '')) + '</title></polygon>'); });
+    svg = svg.replace(/<\/svg>\s*$/, ov.join('') + '</svg>');
+    // one map element we can zoom and pan
+    var vb = (svg.match(/viewBox="([^"]+)"/) || [])[1]; E.mapFull = vb ? vb.split(/\s+/).map(Number) : null;
+    return svg.replace(/^<svg /, '<svg id="jmap" ').replace(/style="max-width:[^"]*"/, '');
+  }
+  function mapView(J, d, targets) {
+    return '<div class="mapw"><div class="mapz"><button class="pill" data-z="in" title="Zoom in (or scroll on the map)">+</button><button class="pill" data-z="out" title="Zoom out">−</button><button class="pill" data-z="fit" title="Whole map">Fit</button><span class="note">scroll to zoom · drag to move · names and values show when you zoom in</span></div>' + mapSvg(J, d, targets) + '</div>';
+  }
+  function refreshMap() {
+    var doc = w.document, el = doc.getElementById('jmap'); if (!el || !E.J || !E.d) return;
+    var tmp = doc.createElement('div'); tmp.innerHTML = mapSvg(E.J, E.d, E.targets || {}); el.parentNode.replaceChild(tmp.firstChild, el); bindMap();
+  }
+  // zoom and pan: the view box is kept per game, so redraws do not jump
+  function bindMap() {
+    var doc = w.document, el = doc.getElementById('jmap'); if (!el || !E.mapFull) return;
+    var F = E.mapFull, key = gid + ':' + (E.fixed ? E.fixed.id : '');
+    if (!E.vb || E.vbKey !== key) { E.vb = F.slice(); E.vbKey = key; }
+    var apply = function () { el.setAttribute('viewBox', E.vb.map(function (x) { return x.toFixed(1); }).join(' ')); el.classList.toggle('zd', E.vb[2] < F[2] / 1.7); };
+    var zoom = function (f, cx, cy) {
+      var nw = Math.max(F[2] / 8, Math.min(F[2], E.vb[2] * f)), nh = nw * F[3] / F[2];
+      if (cx == null) { cx = E.vb[0] + E.vb[2] / 2; cy = E.vb[1] + E.vb[3] / 2; }
+      var rx = (cx - E.vb[0]) / E.vb[2], ry = (cy - E.vb[1]) / E.vb[3];
+      E.vb = [cx - rx * nw, cy - ry * nh, nw, nh]; clamp(); apply();
+    };
+    var clamp = function () { E.vb[0] = Math.max(F[0] - E.vb[2] * 0.25, Math.min(F[0] + F[2] - E.vb[2] * 0.75, E.vb[0])); E.vb[1] = Math.max(F[1] - E.vb[3] * 0.25, Math.min(F[1] + F[3] - E.vb[3] * 0.75, E.vb[1])); };
+    var toSvg = function (ev) { var r = el.getBoundingClientRect(); return [E.vb[0] + (ev.clientX - r.left) / r.width * E.vb[2], E.vb[1] + (ev.clientY - r.top) / r.height * E.vb[3]]; };
+    apply();
+    el.addEventListener('wheel', function (ev) { ev.preventDefault(); var p = toSvg(ev); zoom(ev.deltaY > 0 ? 1.2 : 1 / 1.2, p[0], p[1]); }, { passive: false });
+    var drag = null;
+    el.addEventListener('pointerdown', function (ev) { drag = { x: ev.clientX, y: ev.clientY, vb: E.vb.slice(), moved: false }; });
+    el.addEventListener('pointermove', function (ev) {
+      if (!drag) return; var dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+      drag.moved = true; var r = el.getBoundingClientRect(); E.vb = [drag.vb[0] - dx / r.width * drag.vb[2], drag.vb[1] - dy / r.height * drag.vb[3], drag.vb[2], drag.vb[3]]; clamp(); apply();
+    });
+    var end = function () { if (drag && drag.moved) E.dragged = Date.now(); drag = null; };
+    el.addEventListener('pointerup', end); el.addEventListener('pointerleave', end);
+    Array.prototype.forEach.call(el.parentNode.querySelectorAll('[data-z]'), function (b) { b.onclick = function () { var z = b.getAttribute('data-z'); if (z === 'fit') { E.vb = F.slice(); apply(); } else zoom(z === 'in' ? 1 / 1.4 : 1.4); }; });
+    E.zoomTo = function (id) { var P = E.J.hexPositions(E.d, 26), c = P.pos[id]; if (!c) return; if (E.vb[2] > F[2] / 2) { var nw = F[2] / 2.5, nh = nw * F[3] / F[2]; E.vb = [c[0] - nw / 2, c[1] - nh / 2, nw, nh]; } else { E.vb[0] = c[0] - E.vb[2] / 2; E.vb[1] = c[1] - E.vb[3] / 2; } clamp(); apply(); };
+  }
+  // ghost tile controls: pick a tile, see it on the map, turn it, then lay it
+  function ghostControls() {
+    var gh = E.ghost; if (!gh) return '';
+    var o = E.opts[gh.rots[gh.ri]];
+    return '<div class="ghc"><b>' + esc(o.label.replace(/, rotation \d+ of \d+/, '')) + '</b> on ' + esc(gh.hex) + (gh.rots.length > 1 ? ' · rotation ' + (gh.ri + 1) + ' of ' + gh.rots.length : '') +
+      '<div class="cbb">' + (gh.rots.length > 1 ? '<button class="pill" id="gh-l" title="Turn (← or R)">⟲</button><button class="pill" id="gh-r" title="Turn (→ or R)">⟳</button>' : '') +
+      '<button class="pill go" id="gh-ok" title="Enter">Lay this tile</button><button class="pill" id="gh-x" title="Esc">Cancel</button></div><p class="note">Turn it with the buttons, the arrow keys or R; Enter lays it, Esc cancels. You will still see what happens before anything is sent.</p></div>';
+  }
+  function turnGhost(dir) { var gh = E.ghost; if (!gh || gh.rots.length < 2) return; gh.ri = (gh.ri + dir + gh.rots.length) % gh.rots.length; setGhost(E.J, gh); }
+  function setGhost(J, gh) {
+    if (gh) { var o = E.opts[gh.rots[gh.ri]]; gh.tile = o.h.tile; gh.rot = o.h.rotation; }
+    E.ghost = gh; refreshMap();
+    var box = w.document.getElementById('ghbox'); if (box) box.innerHTML = ghostControls();
+    if (gh && E.zoomTo) { var r = w.document.getElementById('jmap'); if (r && E.vb && E.mapFull && E.vb[2] > E.mapFull[2] / 1.7) E.zoomTo(gh.hex); }
+  }
   // routes: the site's own auto-router, on a copy
   function findRoutes(J, done) {
     var g = J.loadGame(JSON.stringify(E.game.raw)), ent = curEntity(g), finished = false;
@@ -792,7 +894,11 @@
     box.innerHTML = '<div class="mgh">' + esc(hexId + (ln ? ' ' + ln : '')) + (order.length ? ' · pick a tile to see it on the map' : '') + '</div><div class="tiles">' +
       order.map(function (t) { var o = E.opts[byTile[t][0]]; return '<button class="tilebtn tilepick" data-hex="' + esc(hexId) + '" data-rots="' + byTile[t].join(',') + '" title="' + esc(o.label.replace(/, rotation \d+ of \d+/, '') + (byTile[t].length > 1 ? ' (' + byTile[t].length + ' rotations)' : '')) + '">' + o.svg + '</button>'; }).join('') +
       opts.map(function (o, k) { return o.svg ? '' : '<button class="pill jmv" data-i="' + (base + k) + '">' + esc(o.label) + '</button>'; }).join('') + '</div><div id="ghbox"></div>';
-    if (E.ghost && E.ghost.hex === hexId) { var gb = w.document.getElementById('ghbox'); if (gb) gb.innerHTML = ghostControls(); }
+    if (E.ghost && E.ghost.hex === hexId && byTile[E.ghost.tile]) {
+      // after a redraw the choices have new numbers: find the same tile and rotation again
+      var gh = E.ghost; gh.rots = byTile[gh.tile]; gh.ri = Math.max(0, gh.rots.findIndex(function (i) { return +E.opts[i].h.rotation === +gh.rot; }));
+      refreshMap(); var gb = w.document.getElementById('ghbox'); if (gb) gb.innerHTML = ghostControls();
+    }
     else if (E.ghost) setGhost(J, null);
   }
   function runRoutesUi(J) {
