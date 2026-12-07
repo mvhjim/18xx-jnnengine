@@ -1,6 +1,17 @@
 # Changelog
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow [Semantic Versioning](https://semver.org).
 
+## [0.8.3] - 2026-12-07 (beta)
+
+### Changed
+- **Routes follow the track.** *Find the best routes* draws each route over the real track inside each tile, curves included, the way the tiles lie on the board, with its stops marked. It used to draw straight lines from hex to hex.
+- **"What does each tile earn" no longer freezes the window.** It checks one tile layout at a time and pauses in between, so the window stays usable and the numbers appear on the tiles as they come. The button turns into **■ Stop** while it runs. Turns of a tile that give exactly the same track are checked only once, which saves time on symmetric tiles.
+
+### Checked before the first real moves
+- The request JNN-Engine sends is the same as the one the 18xx.games page sends: same address, same JSON format, the move written the same way (including the automatic follow-up actions the rules add), and the same client id.
+- All 610 moves of a live 1817 game, rebuilt the way JNN-Engine builds them, came out identical to what the site stored. That covers 17 kinds of move, including bids, shares, shorts, loans, mergers, conversions, tiles, stations, routes, trains and dividends.
+- The [beta guide](docs/BETA.md) has a checklist for the first real moves.
+
 ## [0.8.2] - 2026-12-02
 
 From the first 1817 game played with it.

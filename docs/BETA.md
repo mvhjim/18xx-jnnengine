@@ -27,6 +27,34 @@ Thank you for trying JNN-Engine. It is a second window for playing on [18xx.game
 
 **After that: sending on, for simple moves first.** Click *Sending moves: off* in the header to switch sending on. Then a confirmed move is sent to 18xx.games as you, but only when you are logged in, it is your move, and the game has not changed since you looked. Start with simple moves (pass, buy a share, pay out) and keep the 18xx.games page open beside it. Undo works as usual on the site.
 
+### The first real moves: a checklist
+
+**Before you start**
+1. Click the JNN-Engine bookmark on the game page. The footer at the bottom should say *JNN-Engine 0.8.3* or later. If it shows an older version, wait a little and click the bookmark again.
+2. Be logged in on 18xx.games in the same browser, on the game page itself (not History, and not an older move).
+3. Pick your name under **I am** at the top of the window.
+4. Keep the 18xx.games page visible beside JNN-Engine, so you see each move arrive there.
+
+**Turn sending on.** Click *Sending moves: off (test mode)* in the header and confirm. It turns green: *Sending moves: on*.
+
+**Your first moves.** Choose easy ones, where a mistake costs nothing:
+- in a stock round: **Pass**, or buy one share you meant to buy anyway;
+- in an operating round: **pay out or withhold**, or **Pass** on a step you would skip anyway (for example taking a loan).
+
+Save tiles, stations, routes, trains, mergers and auctions for later, once the easy ones work.
+
+**For each move**
+1. Press the move. Read *This is what will happen* and any warnings.
+2. Press **Send**. You should see *Sent.*, and within a few seconds the move appears in the log on the 18xx.games page, without reloading it, and JNN-Engine moves on to the next step.
+3. Check that the 18xx.games page shows **no red error message**.
+
+**If something goes wrong**
+- *Not sent: …*: nothing happened on 18xx.games. The message says why (for example, someone moved in between, or it is not your move). Choose again or make the move on the site.
+- A move went through but is not what you meant: press **Undo** on the 18xx.games page, as usual.
+- The site shows an error or behaves strangely: reload the 18xx.games page, click the JNN-Engine bookmark again, and continue on the site. Then click **Copy a problem report** at the bottom of the JNN-Engine window and send it.
+
+When you are done, click *Sending moves: on* to switch back to test mode if you like.
+
 ## Reporting a problem
 
 1. In the JNN-Engine window, click **Copy a problem report** at the bottom.

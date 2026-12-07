@@ -18,7 +18,7 @@
  */
 (function () {
   'use strict';
-  var VERSION = '0.8.2';
+  var VERSION = '0.8.3';
   // Started from @main (an older bookmark)? The CDN can keep serving an old copy of @main for hours, so ask
   // version.js which release is current and load exactly that one (a release at a fixed version never goes stale).
   var ME = (document.currentScript && document.currentScript.src) || '';
@@ -734,7 +734,17 @@
   }
   // the track and stops of a tile, in a hex of radius 100 (flat orientation); stops can be left out where the board already draws them
   function trackSvg(tile, withStops, ink, thin) {
-    ink = ink || '#000'; var tw = thin ? 0.7 : 1;
+    ink = ink || '#000'; var tw = thin ? 0.7 : 1, G = tileGeom(tile), paths = G.paths, nodes = G.nodes, f = G.f;
+    var lines = paths.map(function (p) {
+      var d = G.pathD(p); if (!d) return '';
+      var tr = os(call(p, 'track')), sty = tr === 'narrow' ? ' stroke-width="' + 7 * tw + '" stroke-dasharray="14 7"' : tr === 'dual' ? ' stroke-width="' + 13 * tw + '" stroke-dasharray="20 5"' : ' stroke-width="' + 13 * tw + '"';
+      return '<path d="' + d + '" stroke="' + ink + '" fill="none"' + sty + '/>';
+    }).join('');
+    var dots = G.dots;
+    return lines + (withStops ? dots : '');
+  }
+  // where a tile's exits, cities and towns sit (hex of radius 100, flat orientation), and the line of each of its paths
+  function tileGeom(tile) {
     var R = 86.6, ep = function (e) { var a = e * Math.PI / 3; return [-Math.sin(a) * R, Math.cos(a) * R]; }, f = function (v) { return v.toFixed(1); };
     var paths = arr(call(tile, 'paths'));
     // where each city or town sits: in the middle if it is the only one, otherwise towards its own exits
@@ -755,18 +765,16 @@
       var sx = 0, sy = 0; ex.forEach(function (e) { var q = ep(e); sx += q[0]; sy += q[1]; }); n.x = sx / ex.length * 0.5; n.y = sy / ex.length * 0.5;
     });
     var at = function (o) { var oid = os(call(o, 'id')); for (var i = 0; i < nodes.length; i++) if (nodes[i].o === o || (oid && os(call(nodes[i].o, 'id')) === oid)) return [nodes[i].x, nodes[i].y]; return [0, 0]; };
-    var lines = paths.map(function (p) {
+    var pathD = function (p) {
       var ends = arr(call(p, 'exits')).map(function (e) { return ep(num(e)); }).concat(arr(call(p, 'nodes')).map(at));
-      var tr = os(call(p, 'track')), sty = tr === 'narrow' ? ' stroke-width="' + 7 * tw + '" stroke-dasharray="14 7"' : tr === 'dual' ? ' stroke-width="' + 13 * tw + '" stroke-dasharray="20 5"' : ' stroke-width="' + 13 * tw + '"';
       if (ends.length < 2) { if (!ends.length) return ''; ends.push([0, 0]); }
-      var a = ends[0], b = ends[1], d;
+      var a = ends[0], b = ends[1];
       // curves between two edges bend gently towards the middle (a sharp curve stays near its corner)
-      if (arr(call(p, 'exits')).length === 2) { var cx = (a[0] + b[0]) / 2 * 0.55, cy = (a[1] + b[1]) / 2 * 0.55; d = 'M' + f(a[0]) + ' ' + f(a[1]) + ' Q' + f(cx) + ' ' + f(cy) + ' ' + f(b[0]) + ' ' + f(b[1]); }
-      else d = 'M' + f(a[0]) + ' ' + f(a[1]) + ' L' + f(b[0]) + ' ' + f(b[1]);
-      return '<path d="' + d + '" stroke="' + ink + '" fill="none"' + sty + '/>';
-    }).join('');
+      if (arr(call(p, 'exits')).length === 2) { var cx = (a[0] + b[0]) / 2 * 0.55, cy = (a[1] + b[1]) / 2 * 0.55; return 'M' + f(a[0]) + ' ' + f(a[1]) + ' Q' + f(cx) + ' ' + f(cy) + ' ' + f(b[0]) + ' ' + f(b[1]); }
+      return 'M' + f(a[0]) + ' ' + f(a[1]) + ' L' + f(b[0]) + ' ' + f(b[1]);
+    };
     var dots = nodes.map(function (n) { return n.city ? '<circle cx="' + f(n.x) + '" cy="' + f(n.y) + '" r="' + (nodes.length > 1 ? 19 : 24) + '" fill="#fff" stroke="#000" stroke-width="4"/>' : (n.town ? '<circle cx="' + f(n.x) + '" cy="' + f(n.y) + '" r="10" fill="#000"/>' : '<circle cx="' + f(n.x) + '" cy="' + f(n.y) + '" r="7" fill="#000"/>'); }).join('');
-    return lines + (withStops ? dots : '');
+    return { paths: paths, nodes: nodes, f: f, at: at, pathD: pathD, dots: dots };
   }
 
   // the board with the hexes you can click outlined
@@ -840,7 +848,7 @@
           ov.push('<g class="ghost" pointer-events="none" transform="' + place(c2) + '"><polygon points="100,0 50,86.6 -50,86.6 -100,0 -50,-86.6 50,-86.6" fill="' + (TILE_COL[os(call(tile, 'color'))] || '#ddd') + '" fill-opacity=".92" stroke="#2e9e5b" stroke-width="9"/>' + trackSvg(tile, true) + '</g>'); }
       } catch (e) {}
     }
-    ov.push(routesSvg(P));
+    ov.push(routesSvg(P, place));
     svg = svg.replace(/<\/svg>\s*$/, ov.join('') + '</svg>');
     // one map element we can zoom and pan
     var vb = (svg.match(/viewBox="([^"]+)"/) || [])[1]; E.mapFull = vb ? vb.split(/\s+/).map(Number) : null;
@@ -980,7 +988,7 @@
           var args = { routes: routes }; if (!nil(extra) && extra != null) args.extra_revenue = extra; if (!nil(sub) && sub != null) args.subsidy = sub;
           var act = Opal.Engine.Action.RunRoutes.$new(ent, Opal.hash(args)), h = act.$to_h().$to_n();
           delete h.id; delete h.created_at; delete h.user;
-          var list = routes.map(function (r) { return { train: os(r.$train().$name()), rev: num(r.$revenue()), stops: arr(r.$hexes()).map(function (x) { return os(x.$id()); }) }; });
+          var list = routes.map(function (r) { return { train: os(r.$train().$name()), rev: num(r.$revenue()), stops: arr(r.$hexes()).map(function (x) { return os(x.$id()); }), segs: routeSegs(r) }; });
           done({ h: h, list: list, total: num(g.$routes_revenue(routes)) });
         } catch (e) { done(null, e.message || String(e)); }
       } }));
@@ -1016,7 +1024,7 @@
     box.innerHTML = '<div class="mgh">' + esc(hexId + (ln ? ' ' + ln : '')) + (order.length ? ' · pick a tile to see it on the map' : '') + '</div><div class="tiles">' +
       order.map(function (t) { var o = E.opts[byTile[t][0]]; return '<button class="tilebtn tilepick" data-hex="' + esc(hexId) + '" data-rots="' + byTile[t].join(',') + '" title="' + esc(o.label.replace(/, turned \d+ of \d+/, '').replace(/ on [A-Z]+\d+/, '') + (byTile[t].length > 1 ? ' (' + byTile[t].length + ' rotations)' : '')) + '">' + o.svg + '</button>'; }).join('') +
       opts.map(function (o, k) { return o.svg ? '' : '<button class="pill jmv" data-i="' + (base + k) + '">' + esc(o.label) + '</button>'; }).join('') + '</div>' +
-      (order.length && truthy(call(ent, 'corporation?')) ? (arr(call(ent, 'trains')).length ? '<div class="tgr"><button class="pill" id="tg-run" data-hex="' + esc(hexId) + '">💰 What does each tile earn this round?</button> <span class="note" id="tg-st">tries every tile and every way to turn it with the site\'s route finder: about ' + Math.max(1, Math.round((Object.keys(byTile).reduce(function (a, t) { return a + byTile[t].length; }, 0) + 1) * 12 / 60)) + ' min; pick a tile and use 💰 This way for a quicker answer</span></div>' : '<p class="note">' + esc(os(call(ent, 'name'))) + ' has no trains yet, so a tile earns nothing this round; think of the routes it will run later.</p>') : '') +
+      (order.length && truthy(call(ent, 'corporation?')) ? (arr(call(ent, 'trains')).length ? '<div class="tgr"><button class="pill" id="tg-run" data-hex="' + esc(hexId) + '">💰 What does each tile earn this round?</button> <span class="note" id="tg-st">tries every tile and every way to turn it with the site\'s route finder (turns with the same track only once), one at a time so the window stays usable: up to about ' + Math.max(1, Math.round((Object.keys(byTile).reduce(function (a, t) { return a + byTile[t].length; }, 0) + 1) * 12 / 60)) + ' min; pick a tile and use 💰 This way for a quicker answer</span></div>' : '<p class="note">' + esc(os(call(ent, 'name'))) + ' has no trains yet, so a tile earns nothing this round; think of the routes it will run later.</p>') : '') +
       '<div id="ghbox"></div>';
     E.gains = {}; E.evalRun = (E.evalRun || 0) + 1;
     if (E.ghost && E.ghost.hex === hexId && byTile[E.ghost.tile]) {
@@ -1052,32 +1060,65 @@
         if (finished) return; finished = true; clearTimeout(stop);
         try {
           routes = arr(routes);
-          var list = routes.map(function (r) { return { train: os(r.$train().$name()), rev: num(r.$revenue()), stops: arr(r.$hexes()).map(function (x) { return os(x.$id()); }) }; });
+          var list = routes.map(function (r) { return { train: os(r.$train().$name()), rev: num(r.$revenue()), stops: arr(r.$hexes()).map(function (x) { return os(x.$id()); }), segs: routeSegs(r) }; });
           done({ total: num(g.$routes_revenue(routes)), list: list, routes: routes, g: g, ent: ent });
         } catch (e) { done(null, e.message || String(e)); }
       } }));
     } catch (e) { finished = true; if (stop) clearTimeout(stop); done(null, e.message || String(e)); }
   }
   var ROUTE_COL = ['#ff6b6b', '#4dabf7', '#ffd43b', '#69db7c', '#da77f2', '#ffa94d'];
-  function routesSvg(P) {
+  // the pieces of track a route runs over, hex by hex, and the stops it counts, in tile coordinates
+  function routeSegs(r) {
+    var segs = [], stops = [];
+    try {
+      arr(r.$paths()).forEach(function (p) {
+        var hx = call(p, 'hex'), tl = call(p, 'tile') || (hx && call(hx, 'tile')); if (!hx || !tl) return;
+        var d = tileGeom(tl).pathD(p); if (d) segs.push({ hex: os(hx.$id()), d: d });
+      });
+      arr(call(r, 'visited_stops')).forEach(function (n) {
+        var hx = call(n, 'hex'), tl = call(n, 'tile') || (hx && call(hx, 'tile')); if (!hx || !tl) return;
+        var q = tileGeom(tl).at(n); stops.push({ hex: os(hx.$id()), x: q[0], y: q[1] });
+      });
+    } catch (e) { return null; }
+    return segs.length ? { segs: segs, stops: stops } : null;
+  }
+  function routesSvg(P, place) {
     var R = E.routesShown; if (!R || !R.length) return '';
     return '<g class="routes" pointer-events="none">' + R.map(function (r, i) {
+      var col = ROUTE_COL[i % ROUTE_COL.length], o = (i - (R.length - 1) / 2) * 2.2, lab = P.pos[r.stops[0]];
+      var head = '<g transform="translate(' + o.toFixed(1) + ',' + o.toFixed(1) + ')">', tail = (lab ? '<text x="' + (lab[0] + 4).toFixed(1) + '" y="' + (lab[1] - 4).toFixed(1) + '" class="rlab" fill="' + col + '">' + esc(r.train + ': ' + r.rev) + '</text>' : '') + '</g>';
+      // along the track: each piece drawn in its own hex, the way the tile lies
+      if (r.segs && place) {
+        return head + r.segs.segs.map(function (s) { var c = P.pos[s.hex]; return c ? '<g transform="' + place(c) + '"><path d="' + s.d + '" stroke="#000" stroke-opacity=".55" stroke-width="22" fill="none" stroke-linecap="round"/><path d="' + s.d + '" stroke="' + col + '" stroke-width="14" fill="none" stroke-linecap="round"/></g>' : ''; }).join('') +
+          r.segs.stops.map(function (s) { var c = P.pos[s.hex]; return c ? '<g transform="' + place(c) + '"><circle cx="' + s.x.toFixed(1) + '" cy="' + s.y.toFixed(1) + '" r="14" fill="' + col + '" stroke="#000" stroke-width="4"/></g>' : ''; }).join('') + tail;
+      }
+      // fallback: a straight line from stop to stop
       var pts = r.stops.map(function (id) { return P.pos[id]; }).filter(Boolean); if (pts.length < 2) return '';
-      var col = ROUTE_COL[i % ROUTE_COL.length], d = pts.map(function (p, k) { return (k ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' '), o = (i - (R.length - 1) / 2) * 2.2;
-      return '<g transform="translate(' + o.toFixed(1) + ',' + o.toFixed(1) + ')"><path d="' + d + '" stroke="' + col + '" stroke-width="3.6" fill="none" stroke-linejoin="round" stroke-linecap="round" opacity=".95"/>' +
-        pts.map(function (p) { return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3" fill="' + col + '" stroke="#000" stroke-width=".6"/>'; }).join('') +
-        '<text x="' + (pts[0][0] + 4).toFixed(1) + '" y="' + (pts[0][1] - 4).toFixed(1) + '" class="rlab" fill="' + col + '">' + esc(r.train + ': ' + r.rev) + '</text></g>';
+      var d = pts.map(function (p, k) { return (k ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
+      return head + '<path d="' + d + '" stroke="' + col + '" stroke-width="3.6" fill="none" stroke-linejoin="round" stroke-linecap="round" opacity=".95"/>' +
+        pts.map(function (p) { return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3" fill="' + col + '" stroke="#000" stroke-width=".6"/>'; }).join('') + tail;
     }).join('') + '</g>';
   }
   // try every tile (and every way to turn it) on this hex and see how much the company's best routes would earn
+  // the next step of a long job, after the window has had a moment to draw and take clicks
+  function yieldThen(fn) { setTimeout(fn, 40); }
   function evalTiles(J, hexId, only) {
     var doc = w.document, st = doc.getElementById('tg-st'), btn = doc.getElementById('tg-run'); if (!st || !E.ms || !E.ms.ent) return;
     var ent = E.ms.ent, etype = truthy(call(ent, 'corporation?')) ? 'corporation' : truthy(call(ent, 'minor?')) ? 'minor' : null; if (!etype) return;
     var eid = os(call(ent, 'id')), text = JSON.stringify(E.game.raw), money = function (v) { try { return os(qgame(J).$format_currency(v)); } catch (e) { return String(v); } };
     var picks = Array.prototype.map.call(doc.querySelectorAll('.tilepick'), function (b) { return { b: b, rots: b.getAttribute('data-rots').split(',').map(Number) }; });
     var jobs = []; picks.forEach(function (p) { p.rots.forEach(function (i) { if ((only == null || i === only) && (E.gains || {})[i] == null) jobs.push({ p: p, i: i }); }); });
-    if (btn) btn.disabled = true; E.gains = E.gains || {}; var base = E.gainBase != null && E.gainBaseFor === E.game.raw.actions.length ? E.gainBase : null, done = 0, run = ++E.evalRun;
-    var tick = function () { st.textContent = base == null ? 'working out today\'s routes…' : done + ' of ' + jobs.length + ' checked…'; };
+    // turns of a tile that give exactly the same track earn the same: check each layout once
+    var sig = function (i) {
+      try {
+        var h0 = E.opts[i].h, tl = qgame(J).$tile_by_id(h0.tile); tl['$rotate!'](+h0.rotation);
+        return h0.tile.replace(/-\d+$/, '') + ':' + arr(call(tl, 'paths')).map(function (pp) { return arr(call(pp, 'exits')).map(num).sort().join(',') + '/' + arr(call(pp, 'nodes')).map(function (nn) { return os(call(nn, 'index')); }).sort().join(','); }).sort().join(';');
+      } catch (e) { return 'r' + i; }
+    };
+    var same = {}, uniq = []; jobs.forEach(function (jb) { var s0 = sig(jb.i); if (same[s0]) same[s0].push(jb.i); else { same[s0] = [jb.i]; jb.twins = same[s0]; uniq.push(jb); } }); jobs = uniq;
+    if (btn) { btn.disabled = false; btn.textContent = '■ Stop'; btn.setAttribute('data-stop', '1'); } E.gains = E.gains || {}; var base = E.gainBase != null && E.gainBaseFor === E.game.raw.actions.length ? E.gainBase : null, done = 0, run = ++E.evalRun;
+    var resetBtn = function () { var b2 = doc.getElementById('tg-run'); if (b2) { b2.disabled = false; b2.removeAttribute('data-stop'); b2.textContent = '💰 What does each tile earn this round?'; } };
+    var tick = function () { st.textContent = base == null ? 'working out today\'s routes…' : done + ' of ' + jobs.length + ' layouts checked… (you can keep using the window; results appear on the tiles as they come)'; };
     var show = function () {
       var best = -Infinity; picks.forEach(function (p) { p.best = Math.max.apply(null, p.rots.map(function (i) { return E.gains[i] == null ? -Infinity : E.gains[i]; })); if (p.best > best) best = p.best; });
       picks.forEach(function (p) { var old = p.b.querySelector('.gain'); if (old) old.remove(); if (p.best === -Infinity) return; var s = doc.createElement('span'); s.className = 'gain' + (p.best === best && best > 0 ? ' top' : ''); s.textContent = p.best > 0 ? '+' + money(p.best) : '±0'; p.b.appendChild(s); });
@@ -1086,16 +1127,16 @@
     tick();
     var withBase = function (go) { if (base != null) return go(); bestRoutes(J, text, null, etype, eid, function (r0, err) {
         if (run !== E.evalRun) return;
-        if (!r0) { st.textContent = 'Could not work out the routes: ' + err; if (btn) btn.disabled = false; return; }
+        if (!r0) { st.textContent = 'Could not work out the routes: ' + err; resetBtn(); return; }
         base = r0.total; E.gainBase = base; E.gainBaseFor = E.game.raw.actions.length; tick(); go(); }, 'base'); };
     setTimeout(function () {
       withBase(function () {
         var k = 0;
         (function next() {
           if (run !== E.evalRun) return;
-          if (k >= jobs.length) { st.textContent = 'The best routes now earn ' + money(base) + '; the number on a tile is about how much more they would earn this round with it' + (only == null ? ' (the best is marked)' : ' turned as shown') + '. A quick search can miss a gain; later tiles and stations can change it.'; if (btn) btn.disabled = false; show(); return; }
+          if (k >= jobs.length) { st.textContent = 'The best routes now earn ' + money(base) + '; the number on a tile is about how much more they would earn this round with it' + (only == null ? ' (the best is marked)' : ' turned as shown') + '. A quick search can miss a gain; later tiles and stations can change it.'; resetBtn(); show(); return; }
           var jb = jobs[k++], h = JSON.parse(JSON.stringify(E.opts[jb.i].h));
-          bestRoutes(J, text, h, etype, eid, function (r, err2) { if (run !== E.evalRun) return; E.gains[jb.i] = r ? Math.max(0, r.total - base) : null; done++; tick(); show(); setTimeout(next, 0); }, true);
+          bestRoutes(J, text, h, etype, eid, function (r, err2) { if (run !== E.evalRun) return; (jb.twins || [jb.i]).forEach(function (ti) { E.gains[ti] = r ? Math.max(0, r.total - base) : null; }); done++; tick(); show(); yieldThen(next); }, true);
         })();
       });
     }, 30);
@@ -1294,7 +1335,10 @@
       if (ev.target.id === 'gh-x') { setGhost(J, null); return; }
       if (ev.target.id === 'm-net') { E.netOn = !E.netOn; refreshMap(); refreshControls(); return; }
       if (ev.target.id === 'm-dist') { E.distFrom = null; refreshMap(); refreshControls(); return; }
-      if (ev.target.id === 'tg-run') { evalTiles(J, ev.target.getAttribute('data-hex')); return; }
+      if (ev.target.id === 'tg-run') {
+        if (ev.target.getAttribute('data-stop')) { E.evalRun++; ev.target.removeAttribute('data-stop'); ev.target.textContent = '💰 What does each tile earn this round?'; var st0 = w.document.getElementById('tg-st'); if (st0) st0.textContent = 'Stopped. The tiles checked so far keep their number; press again to check the rest.'; return; }
+        evalTiles(J, ev.target.getAttribute('data-hex')); return;
+      }
       if (ev.target.id === 'gh-earn' && E.ghost) { ev.target.disabled = true; ev.target.textContent = 'Working…'; evalTiles(J, E.ghost.hex, E.ghost.rots[E.ghost.ri]); return; }
       var hx = ev.target.closest && ev.target.closest('.hx, .hxchip');
       if (hx) { if (hx.classList.contains('hx') && E.dragged && Date.now() - E.dragged < 250) return; showHexOptions(J, hx.getAttribute('data-hex')); if (hx.classList.contains('hxchip') && E.zoomTo) E.zoomTo(hx.getAttribute('data-hex')); return; }
