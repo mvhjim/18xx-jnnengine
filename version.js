@@ -1,2 +1,2 @@
-window.__jnnEngineLatest = '0.8.2';
-window.__jnnEngineSha = 'e36770644dce699914f06e3ad06bbe6b2ce4c1d0';
+window.__jnnEngineLatest = '0.8.3';
+window.__jnnEngineSha = '2e10e5d00f3aab2b508a0a5edb9da3379d5c7e2b';
