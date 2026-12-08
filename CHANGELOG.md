@@ -16,6 +16,13 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - **Starting a company: one row per company with a price menu.** In 1862 a stock round could offer over 300 *Start* buttons (every company at every price); now it is one row per company.
 - **Laying a tile on a phone:** after you pick a tile, the board scrolls into view, and the turn / *Lay this tile* / *Cancel* buttons become a bar at the bottom of the screen. You see the tile and its buttons together.
 - **Nothing sticks out of a phone screen.** Long move names (private companies sold between players) now wrap, and a hex's details box always stays inside the map. Checked automatically at 25 positions across the five tested titles, with the confirm box, tile picker, ghost tile, hex details and problem report opened at each.
+- **The live cards of 18xx-JNNstats, when its window is not open** (always so on a phone). These need 18xx-JNNstats 0.39.0; with an older release they are simply left out.
+  - **Since your last turn:** everything that happened after your own last move, newest first. On a narrow screen this comes first; on a wide screen, after the moves.
+  - **Watch-outs.**
+  - **The stock round helper** (in stock rounds).
+  - **The threat radar.**
+  - **The game-end clock.**
+- **On a phone the header leaves room for the Close button.**
 - **Catches up when the screen comes back on.** The window fetches the game as soon as the page is visible again, instead of waiting for the next backup check (up to a minute).
 
 ## [0.8.5] - 2026-12-08 (beta)
