@@ -4329,7 +4329,7 @@
     '.jset{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:6px;font-size:12.5px}.jset select{font:inherit;padding:2px 4px;margin-left:4px;background:var(--surface-1);color:var(--text-primary);border:1px solid var(--border);border-radius:6px}',
     'body{margin:0}header.je{position:sticky;top:0;z-index:5;background:var(--surface-0);border-bottom:1px solid var(--grid);padding:8px 14px}',
     '.je h1{font-size:18px;margin:0 8px 0 0;display:inline}.je .kv{margin-right:12px;font-size:13px}.je .ro{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--grid);color:var(--text-secondary);margin-left:6px}table{font-size:inherit}',
-    '.jw{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:12px;padding:12px}@media (max-width:900px){.jw{grid-template-columns:1fr}.jw.lean>.jcol:last-child{order:-1}.jw:not(.lean){display:flex;flex-direction:column}.jw:not(.lean)>.jcol{display:contents}.jw:not(.lean) section{order:3}.jw:not(.lean) section.jnow{order:1}.jw:not(.lean) section.jb{order:2}.jw:not(.lean) section.jmk{order:4}}.jw.lean{grid-template-columns:1fr}.jw.lean>.jcol:first-child{display:none}',
+    '.jw{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:12px;padding:12px}@media (max-width:900px){.jw{grid-template-columns:1fr}.jw.lean>.jcol:last-child{order:-1}.jw:not(.lean){display:flex;flex-direction:column}.jw:not(.lean)>.jcol{display:contents}.jw:not(.lean) section{order:3}.jw:not(.lean) section.jsince{order:0}.jw:not(.lean) section.jnow{order:1}.jw:not(.lean) section.jlive{order:1}.jw:not(.lean) section.jb{order:2}.jw:not(.lean) section.jmk{order:4}}.jw.lean{grid-template-columns:1fr}.jw.lean>.jcol:first-child{display:none}',
     '.jcol{display:flex;flex-direction:column;gap:12px;min-width:0}.jb svg{width:100%;height:auto}',
     '.act{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.act button{opacity:.6;cursor:not-allowed}',
     '.yt{border:2px solid var(--accent);border-radius:12px}.note{font-size:12px;color:var(--text-secondary)}',
@@ -4487,6 +4487,18 @@
       );
     }
     h.push('</div><div class="jcol">');
+    // The live cards of 18xx-JNNstats (JNN-API 1.3), when its window is not open beside this one (always so on a
+    // phone): what happened since your last turn, things easy to miss, the stock round helper, threats and the
+    // game-end clock. Older 18xx-JNNstats releases do not have them; then they are simply left out.
+    var live = function (fn, cls, args) {
+      if (lean || typeof J[fn] !== 'function') return '';
+      try {
+        return String(J[fn].apply(null, args) || '').replace('<section class="card', '<section class="card ' + cls);
+      } catch (e) {
+        noteError('live card ' + fn, e);
+        return '';
+      }
+    };
     // moves now
     if (!d.finished && t) {
       h.push(
@@ -4502,6 +4514,10 @@
           '</section>'
       );
     }
+    // after the moves on a wide screen; on a narrow one it comes first (see the CSS order)
+    h.push(live('sinceHtml', 'jsince', [d, me]));
+    h.push(live('watchOutsHtml', 'jlive', [d, me, m]));
+    if (d.live && !d.live.isOR) h.push(live('srHelperHtml', 'jlive', [d, me, m]));
     if (!lean) {
       // you
       var P = d.players.slice().sort(function (a, b) {
@@ -4644,6 +4660,8 @@
         );
       if (E.turnCard) h.push(E.turnCard);
     }
+    h.push(live('threatHtml', 'jthreat', [d, me, m]));
+    h.push(live('endClockHtml', 'jend', [d]));
     h.push('</div></div>');
     h.push(
       '<div class="ft">JNN-Engine ' +
