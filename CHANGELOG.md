@@ -1,6 +1,17 @@
 # Changelog
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow [Semantic Versioning](https://semver.org).
 
+## [0.9.0] - unreleased (test branch)
+
+### Added
+- **Play on an Android phone in Chrome.** On a touch screen the bookmark no longer opens a separate window: JNN-Engine covers the 18xx.games page instead, with a **✕ Close** button that takes you back to the page.
+  - Why: phones pause pages in background tabs, and the game page is what brings in the live moves.
+  - On a computer nothing changes.
+  - **Make the bookmark again** from [bookmarklet.txt](bookmarklet.txt) to get this. Older bookmarks keep working on a computer.
+- **Touch support on the map.** Pinch to zoom; tap a hex for details (pointing only works with a mouse).
+- **Bigger buttons on touch screens.** On a narrow screen the header scrolls away with the page, and Close stays in the corner.
+- **Catches up when the screen comes back on.** The window fetches the game as soon as the page is visible again, instead of waiting for the next backup check (up to a minute).
+
 ## [0.8.5] - 2026-12-08 (beta)
 
 ### Changed

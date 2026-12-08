@@ -115,6 +115,8 @@
       if (E.subFn && window.MessageBus) window.MessageBus.unsubscribe('/game/' + gid, E.subFn);
     } catch (e) {}
     E.subFn = null;
+    if (E.visFn) document.removeEventListener('visibilitychange', E.visFn);
+    E.visFn = null;
     var f = document.getElementById('jnn-overlay');
     if (f) f.remove();
     document.documentElement.style.overflow = '';
@@ -4862,6 +4864,15 @@
     subscribe();
     cycle(false);
   }, REFRESH_MS);
+  // a phone pauses the page while the screen is off: catch up as soon as it is shown again
+  if (E.visFn) document.removeEventListener('visibilitychange', E.visFn);
+  E.visFn = function () {
+    if (document.visibilityState === 'visible' && E.timer) {
+      subscribe();
+      cycle(true);
+    }
+  };
+  document.addEventListener('visibilitychange', E.visFn);
   // switch between the lean and the full view when 18xx-JNNstats is opened or closed (no network involved)
   if (E.leanTimer) clearInterval(E.leanTimer);
   E.leanTimer = setInterval(function () {
