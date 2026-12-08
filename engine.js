@@ -3054,8 +3054,13 @@
         var r = el.parentNode.getBoundingClientRect();
         box.hidden = false;
         var x = ev.clientX - r.left + 14,
-          y = ev.clientY - r.top + 14;
-        if (x > r.width - 260) x = Math.max(4, ev.clientX - r.left - 270);
+          y = ev.clientY - r.top + 14,
+          bw = box.offsetWidth || 260,
+          bh = box.offsetHeight || 120;
+        if (x > r.width - bw - 4) x = ev.clientX - r.left - bw - 14;
+        // keep the whole box inside the map, also on a narrow phone screen
+        x = Math.max(4, Math.min(x, r.width - bw - 4));
+        y = Math.max(4, Math.min(y, Math.max(4, r.height - bh - 4)));
         box.style.left = x + 'px';
         box.style.top = y + 'px';
       };
