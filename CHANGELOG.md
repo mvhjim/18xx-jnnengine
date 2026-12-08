@@ -1,6 +1,17 @@
 # Changelog
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow [Semantic Versioning](https://semver.org).
 
+## [0.8.4] - 2026-12-08 (beta)
+
+### Changed
+- **Code made easier to read; nothing changes for players.**
+  - The file is formatted with Prettier. A parser check confirms the program is exactly the same.
+  - Every function has a one-line comment, and the top of the file has a map of its sections.
+  - Section titles describe what they hold instead of internal work-package codes.
+  - An unused table is removed.
+- 18xx-JNNstats is called by its real name everywhere (it was "JNN-stats" in places).
+- New `CONTRIBUTING.md`: how the code works, its style, testing and releasing.
+
 ## [0.8.3] - 2026-12-07 (beta)
 
 ### Changed
