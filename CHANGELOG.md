@@ -10,6 +10,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
   - **Make the bookmark again** from [bookmarklet.txt](bookmarklet.txt) to get this. Older bookmarks keep working on a computer.
 - **Touch support on the map.** Pinch to zoom; tap a hex for details (pointing only works with a mouse).
 - **Bigger buttons on touch screens.** On a narrow screen the header scrolls away with the page, and Close stays in the corner.
+- **Long move groups are folded.** A group with many moves (a stock round with 14 bids, or 9 ways to sell) shows the first 6, and the rest open with **N more**. The board is then not pushed far down on a phone or tablet. An opened group stays open when the window redraws.
+- **An amount and its button form one pill** (bids, prices), so it is clear which box belongs to which move.
+- **Tablets:** in portrait, the same single column as phones; in landscape, the two columns from the computer, with the board next to the moves.
 - **Catches up when the screen comes back on.** The window fetches the game as soon as the page is visible again, instead of waiting for the next backup check (up to a minute).
 
 ## [0.8.5] - 2026-12-08 (beta)
