@@ -11,6 +11,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - **1846: a company forced to buy a train is now offered every train variant the rules allow,** not only the cheapest one. For example, an Erie with too little cash could buy a 7/8 instead of a 6, with the president paying the rest. Most titles do allow only the cheapest train, and JNN-Engine now asks the rules engine which rule applies. Found by the regression test on a finished 1846 game: 364 of 365 moves were offered, and this purchase was the missing one.
 - **A dropped connection while sending is no longer reported as "nothing changed".** The move may or may not have reached the server, so the message now says *Maybe not sent*: look at the game log before sending it again.
 
+- **Boxes no longer vanish when the game moves.** The window redraws itself whenever anyone moves, and that used to remove any open box with it: the move you were reading, the answer after sending (including *Not sent* or *Maybe not sent*), or a problem report you were typing. Open boxes now stay.
+- **A preview that went out of date can no longer be sent.** If the game changes while the confirm box is open, the box says so, and Send is switched off: close the box and choose again. Before, Send checked the move against the new position and could send it even though the box showed what it would have done before.
+- **While a move is being sent, Cancel waits for the answer,** so you always see whether it went through.
+
 ### Added
 - **Esc closes the confirm box,** except while a move is being sent.
 

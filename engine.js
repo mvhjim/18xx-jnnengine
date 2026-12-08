@@ -4009,6 +4009,7 @@
     setTimeout(function () {
       var r = null,
         err = null;
+      box.setAttribute('data-n', E.game.raw.actions.length);
       try {
         r = dryRun(J, JSON.stringify(E.game.raw), h);
       } catch (e) {
@@ -4100,14 +4101,17 @@
       if (ack)
         ack.onchange = function () {
           var sb2 = doc.getElementById('cb-send');
-          if (sb2) sb2.disabled = !ack.checked;
+          if (sb2) sb2.disabled = !ack.checked || !!box.querySelector('.moved');
         };
       var sb = doc.getElementById('cb-send');
       if (sb)
         sb.onclick = function () {
           sb.disabled = true;
           sb.textContent = 'Sending…';
-          var n0 = E.game.raw.actions.length;
+          // keep the box open until the answer is in, so the result (sent, or not) is always seen
+          doc.getElementById('cb-x').disabled = true;
+          // the position the preview was made for: if the game has moved since, nothing is sent
+          var n0 = +box.getAttribute('data-n');
           J.fetchGameText(gid)
             .then(function (text) {
               var fresh = JSON.parse(text);
@@ -4498,7 +4502,22 @@
     doc.getElementById('jcss').textContent = J.css();
     doc.getElementById('jcss2').textContent = CSS_EXTRA;
     doc.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    // an open box (a move being confirmed, or the answer after sending) survives the redraw, with its buttons
+    var keepBox = doc.getElementById('cbox');
     doc.body.innerHTML = h.join('');
+    if (keepBox) {
+      doc.body.appendChild(keepBox);
+      var sbk = keepBox.querySelector('#cb-send'),
+        n0 = keepBox.getAttribute('data-n');
+      if (sbk && n0 != null && +n0 !== gm.raw.actions.length && !keepBox.querySelector('.moved'))
+        keepBox
+          .querySelector('.cbb')
+          .insertAdjacentHTML(
+            'beforebegin',
+            '<p class="note moved bad">The game has changed since this box opened, so this preview may be out of date. Close the box and choose the move again.</p>'
+          );
+      if (keepBox.querySelector('.moved') && sbk) sbk.disabled = true;
+    }
     w.scrollTo(0, y);
     // a single place to build: open it right away; otherwise reopen the hex that was open before the redraw
     bindMap();
