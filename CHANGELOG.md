@@ -1,6 +1,11 @@
 # Changelog
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow [Semantic Versioning](https://semver.org).
 
+## [0.8.5] - 2026-12-08 (beta)
+
+### Changed
+- **Untested titles say *View only* at the top.** Instead of the sending switch, the header shows an orange label: moves are never sent in this title. Before, this was only a line of small print under the moves and in the footer.
+
 ## [0.8.4] - 2026-12-08 (beta)
 
 ### Fixed (found while preparing the first real moves)

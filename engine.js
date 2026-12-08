@@ -28,7 +28,7 @@
  */
 (function () {
   'use strict';
-  var VERSION = '0.8.4';
+  var VERSION = '0.8.5';
   // Started from @main (an older bookmark)? The CDN can keep serving an old copy of @main for hours, so ask
   // version.js which release is current and load exactly that one (a release at a fixed version never goes stale).
   var ME = (document.currentScript && document.currentScript.src) || '';
@@ -4182,7 +4182,7 @@
     '.mg{margin:6px 0}.mgh{font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:4px}.mo{display:inline-flex;gap:4px;margin:0 6px 6px 0;align-items:center}.amt{width:80px;padding:3px 5px;border-radius:6px;border:1px solid var(--grid);background:var(--surface-1);color:var(--text-primary)}',
     '#cbox{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;z-index:50;padding-top:8vh}.cb{background:var(--surface-1);border:1px solid var(--grid);border-radius:12px;padding:14px 18px;max-width:560px;width:92%;max-height:80vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.35)}',
     '.cb h3{margin:0 0 8px}.cb pre{font-size:11px;white-space:pre-wrap}.cbb{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}.go{background:var(--accent)!important;color:#fff!important}.bad{color:#d9534f}',
-    '.sendsw{cursor:pointer;margin-left:6px}.sendsw.on{background:#2e9e5b;border-color:#2e9e5b;color:#fff}',
+    '.sendsw{cursor:pointer;margin-left:6px}.sendsw.on{background:#2e9e5b;border-color:#2e9e5b;color:#fff}.viewonly{margin-left:6px;background:#b26a00;border-color:#b26a00;color:#fff}',
     '.warns{margin:6px 0}.warns p{margin:4px 0;padding:5px 8px;border-radius:6px}.wn{background:rgba(214,51,108,.14);border-left:3px solid #d6336c}.wi{background:rgba(57,135,229,.12);border-left:3px solid #3987e5}',
     '.why{color:var(--text-secondary)}.help{color:var(--text-secondary);font-size:12.5px;margin:0 0 5px}.ack{display:block;margin:6px 0}',
     '.mapw svg{width:100%;height:auto;max-height:78vh;touch-action:none;cursor:grab;display:block}.mapw svg:active{cursor:grabbing}.mapz{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:0 0 4px}.mapz .note{margin-left:6px}',
@@ -4228,11 +4228,15 @@
     h.push(
       '<header class="je"><h1>' +
         esc(d.title) +
-        '</h1><span class="ro">JNN-Engine</span><span class="ro sendsw' +
-        (sendOn() ? ' on' : '') +
-        '" id="sendsw" title="When on, a move you confirm is sent to 18xx.games. When off (test mode), moves are only checked on a copy.">Sending moves: ' +
-        (sendOn() ? 'on' : 'off (test mode)') +
-        '</span>' +
+        '</h1><span class="ro">JNN-Engine</span>' +
+        // an untested title is view only: no switch, just a clear label
+        (sup
+          ? '<span class="ro sendsw' +
+            (sendOn() ? ' on' : '') +
+            '" id="sendsw" title="When on, a move you confirm is sent to 18xx.games. When off (test mode), moves are only checked on a copy.">Sending moves: ' +
+            (sendOn() ? 'on' : 'off (test mode)') +
+            '</span>'
+          : '<span class="ro viewonly" title="JNN-Engine has not been tested with this title, so it never sends moves here. Watch the game here and make your moves on the 18xx.games page.">View only: moves are never sent in this title</span>') +
         (J.privacyOn() ? '<span class="ro">🕶 private</span>' : '') +
         '<br>' +
         (lean
