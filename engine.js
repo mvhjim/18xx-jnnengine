@@ -3239,6 +3239,11 @@
     refreshMap();
     var box = w.document.getElementById('ghbox');
     if (box) box.innerHTML = ghostControls();
+    // on a narrow screen the tile controls become a bar at the bottom: bring the board into view above it
+    if (gh && w.innerWidth <= 900) {
+      var jm = w.document.getElementById('jmap');
+      if (jm && jm.scrollIntoView) jm.scrollIntoView({ block: 'center' });
+    }
     if (gh && E.zoomTo) {
       var r = w.document.getElementById('jmap');
       if (r && E.vb && E.mapFull && E.vb[2] > E.mapFull[2] / 1.7) E.zoomTo(gh.hex);
@@ -4333,6 +4338,8 @@
     '#cbox{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;z-index:50;padding-top:8vh}.cb{background:var(--surface-1);border:1px solid var(--grid);border-radius:12px;padding:14px 18px;max-width:560px;width:92%;max-height:80vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.35)}',
     '.cb h3{margin:0 0 8px}.cb pre{font-size:11px;white-space:pre-wrap}.cbb{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}.go{background:var(--accent)!important;color:#fff!important}.bad{color:#d9534f}',
     // the close button of the layer, and bigger targets for fingers on touch screens
+    // the tile controls as a bar at the bottom of a narrow screen, so the tile and its buttons are seen together
+    '@media (max-width:900px){#ghbox:not(:empty){position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--surface-1);border-top:1px solid var(--grid);padding:8px 12px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -4px 14px rgba(0,0,0,.3);max-height:45vh;overflow:auto}#ghbox:not(:empty) .note{display:none}body:has(#ghbox:not(:empty)){padding-bottom:45vh}}',
     '.jclose{float:right;margin-left:8px}@media (pointer:coarse) and (max-width:700px){header.je{position:static}.jclose{position:fixed;top:6px;right:8px;z-index:20;float:none}}@media (pointer:coarse){button.pill{padding:8px 14px;font-size:14px;min-height:38px}.jw{padding:8px;gap:8px}header.je{padding:6px 10px}.hinfo{max-width:min(300px,80vw)}.tilebtn{padding:4px}.jset select{padding:6px}.mapw svg{max-height:65vh}}',
     '.sendsw{cursor:pointer;margin-left:6px}.sendsw.on{background:#2e9e5b;border-color:#2e9e5b;color:#fff}.viewonly{margin-left:6px;background:#b26a00;border-color:#b26a00;color:#fff}',
     '.warns{margin:6px 0}.warns p{margin:4px 0;padding:5px 8px;border-radius:6px}.wn{background:rgba(214,51,108,.14);border-left:3px solid #d6336c}.wi{background:rgba(57,135,229,.12);border-left:3px solid #3987e5}',
