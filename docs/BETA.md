@@ -30,7 +30,7 @@ Thank you for trying JNN-Engine. It is a second window for playing on [18xx.game
 ### The first real moves: a checklist
 
 **Before you start**
-1. Click the JNN-Engine bookmark on the game page. The footer at the bottom should say *JNN-Engine 0.8.4* or later. If it shows an older version, wait a little and click the bookmark again.
+1. Click the JNN-Engine bookmark on the game page. The footer at the bottom should say *JNN-Engine 0.8.5* or later. If it shows an older version, wait a little and click the bookmark again.
 2. Be logged in on 18xx.games in the same browser, on the game page itself (not History, and not an older move).
 3. Pick your name under **I am** at the top of the window.
 4. Keep the 18xx.games page visible beside JNN-Engine, so you see each move arrive there.
