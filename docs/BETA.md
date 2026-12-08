@@ -30,7 +30,7 @@ Thank you for trying JNN-Engine. It is a second window for playing on [18xx.game
 ### The first real moves: a checklist
 
 **Before you start**
-1. Click the JNN-Engine bookmark on the game page. The footer at the bottom should say *JNN-Engine 0.8.3* or later. If it shows an older version, wait a little and click the bookmark again.
+1. Click the JNN-Engine bookmark on the game page. The footer at the bottom should say *JNN-Engine 0.8.4* or later. If it shows an older version, wait a little and click the bookmark again.
 2. Be logged in on 18xx.games in the same browser, on the game page itself (not History, and not an older move).
 3. Pick your name under **I am** at the top of the window.
 4. Keep the 18xx.games page visible beside JNN-Engine, so you see each move arrive there.
@@ -50,6 +50,7 @@ Save tiles, stations, routes, trains, mergers and auctions for later, once the e
 
 **If something goes wrong**
 - *Not sent: …*: nothing happened on 18xx.games. The message says why (for example, someone moved in between, or it is not your move). Choose again or make the move on the site.
+- *Maybe not sent: the connection failed*: look at the game log on the 18xx.games page. If the move is there it went through; if not, nothing changed. Don't send it again before you have looked.
 - A move went through but is not what you meant: press **Undo** on the 18xx.games page, as usual.
 - The site shows an error or behaves strangely: reload the 18xx.games page, click the JNN-Engine bookmark again, and continue on the site. Then click **Copy a problem report** at the bottom of the JNN-Engine window and send it.
 

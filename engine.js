@@ -678,7 +678,13 @@
               try {
                 if (has(step, 'president_may_contribute?')) helps = truthy(step['$president_may_contribute?'](entity));
               } catch (e) {}
-              if (!must || !helps || price > cheapest) return;
+              // most titles then allow only the cheapest train; some (1846) allow any, and the rules engine says which
+              var onlyCheapest = true;
+              try {
+                if (has(step, 'ebuy_offer_only_cheapest_depot_train?'))
+                  onlyCheapest = truthy(step['$ebuy_offer_only_cheapest_depot_train?']());
+              } catch (e) {}
+              if (!must || !helps || (onlyCheapest && price > cheapest)) return;
             }
             seenT[key] = 1;
             var h = base('buy_train');
@@ -1351,24 +1357,43 @@
     Object.keys(json).forEach(function (k) {
       body[k] = json[k];
     });
-    try {
-      if (window.MessageBus && window.MessageBus.clientId) body._client_id = window.MessageBus.clientId;
-    } catch (e) {}
+    // An id of its own, like a second browser tab. The 18xx.games page ignores live updates that carry its own
+    // id (it assumes it made those moves itself), so sending with the page's id would leave the page showing
+    // the old position until it is reloaded. With a different id the page applies the move like anyone else's.
+    if (!E.clientId)
+      E.clientId =
+        'jnn' +
+        Array.prototype.map
+          .call(crypto.getRandomValues(new Uint8Array(15)), function (x) {
+            return ('0' + x.toString(16)).slice(-2);
+          })
+          .join('')
+          .slice(0, 29);
+    body._client_id = E.clientId;
     return fetch('/api/game/' + gid + '/action', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
-    }).then(function (r) {
-      return r.text().then(function (t) {
-        var j = null;
-        try {
-          j = JSON.parse(t);
-        } catch (e) {}
-        if (!r.ok || (j && j.error)) throw new Error((j && j.error) || t.slice(0, 200) || 'HTTP ' + r.status);
-        return j;
+    })
+      .catch(function (e) {
+        // the connection failed: the move may or may not have reached the server
+        var err = new Error(
+          'the connection failed while sending (' + (e && e.message ? e.message : 'network error') + ')'
+        );
+        err.uncertain = true;
+        throw err;
+      })
+      .then(function (r) {
+        return r.text().then(function (t) {
+          var j = null;
+          try {
+            j = JSON.parse(t);
+          } catch (e) {}
+          if (!r.ok || (j && j.error)) throw new Error((j && j.error) || t.slice(0, 200) || 'HTTP ' + r.status);
+          return j;
+        });
       });
-    });
   }
   // Self-test: walk through a finished game and check that every move of a supported kind was among the options offered
   function selfTest(J, text) {
@@ -4105,9 +4130,14 @@
               function (e) {
                 noteError('send', e);
                 box.innerHTML =
-                  '<div class="cb"><p class="bad">Not sent: ' +
-                  esc(e.message || e) +
-                  '</p><p class="note">Nothing changed on 18xx.games. You can always make the move on the site.</p><div class="cbb"><button class="pill" id="cb-x2">Close</button></div></div>';
+                  '<div class="cb"><p class="bad">' +
+                  (e && e.uncertain ? 'Maybe not sent: ' : 'Not sent: ') +
+                  esc((e && e.message) || e) +
+                  '</p><p class="note">' +
+                  (e && e.uncertain
+                    ? 'Look at the 18xx.games page: if the move is in the log, it went through; if not, nothing changed. Do not send it again before you have looked.'
+                    : 'Nothing changed on 18xx.games. You can always make the move on the site.') +
+                  '</p><div class="cbb"><button class="pill" id="cb-x2">Close</button></div></div>';
                 doc.getElementById('cb-x2').onclick = function () {
                   box.remove();
                 };
@@ -4494,7 +4524,15 @@
         draw(J);
       };
     doc.onkeydown = function (ev) {
-      if (!E.ghost || doc.getElementById('cbox') || /input|textarea/i.test((ev.target || {}).tagName || '')) return;
+      // Esc closes an open box (not while a move is being sent)
+      var openBox = doc.getElementById('cbox');
+      if (openBox && ev.key === 'Escape') {
+        var sending = doc.getElementById('cb-send');
+        if (!(sending && sending.disabled && /Sending/.test(sending.textContent))) openBox.remove();
+        ev.preventDefault();
+        return;
+      }
+      if (!E.ghost || openBox || /input|textarea/i.test((ev.target || {}).tagName || '')) return;
       if (ev.key === 'ArrowLeft') {
         turnGhost(-1);
         ev.preventDefault();

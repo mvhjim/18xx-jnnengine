@@ -3,6 +3,17 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [0.8.4] - 2026-12-08 (beta)
 
+### Fixed (found while preparing the first real moves)
+- **Your own 18xx.games page now shows a move you send from JNN-Engine at once.**
+  - JNN-Engine sent moves with the page's own client id, as the page itself does.
+  - But the page ignores live updates that carry its own id, because it assumes it made those moves itself. So the move reached the server and the other players, but your own page kept showing the old position until reloaded.
+  - JNN-Engine now uses an id of its own, like a second browser tab, so the page applies the move like anyone else's.
+- **1846: a company forced to buy a train is now offered every train variant the rules allow,** not only the cheapest one. For example, an Erie with too little cash could buy a 7/8 instead of a 6, with the president paying the rest. Most titles do allow only the cheapest train, and JNN-Engine now asks the rules engine which rule applies. Found by the regression test on a finished 1846 game: 364 of 365 moves were offered, and this purchase was the missing one.
+- **A dropped connection while sending is no longer reported as "nothing changed".** The move may or may not have reached the server, so the message now says *Maybe not sent*: look at the game log before sending it again.
+
+### Added
+- **Esc closes the confirm box,** except while a move is being sent.
+
 ### Changed
 - **Code made easier to read; nothing changes for players.**
   - The file is formatted with Prettier. A parser check confirms the program is exactly the same.
