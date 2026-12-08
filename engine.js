@@ -628,6 +628,7 @@
           h.corporation = os(c.$id());
           h.share_price = os(sp.$id());
           add('Start a company', 'Start ' + os(c.$name()) + ' at ' + money(sp.$price()), h);
+          out[out.length - 1].par = { c: os(c.$name()), p: money(sp.$price()) }; // for the one-row-per-company menu
         });
       });
     }
@@ -3998,6 +3999,49 @@
       }
       var hl = E.J && E.J.learnLevel() && ht && !shownHelp[tp] ? '<div class="help">' + esc(ht) + '</div>' : '';
       if (hl) shownHelp[tp] = 1;
+      // many starting prices: one row per company, with its prices in a menu (1862 can offer over 300)
+      var parRows = null;
+      if (
+        gr.items.length > 8 &&
+        gr.items.every(function (i) {
+          return opts[i].par;
+        })
+      ) {
+        parRows = [];
+        var byCo = {};
+        gr.items.forEach(function (i) {
+          var c = opts[i].par.c;
+          if (!byCo[c]) parRows.push((byCo[c] = { c: c, items: [] }));
+          byCo[c].items.push(i);
+        });
+      }
+      if (parRows)
+        return (
+          '<div class="mg"><div class="mgh">' +
+          esc(gr.name) +
+          '</div>' +
+          hl +
+          parRows
+            .map(function (row) {
+              return (
+                '<span class="mo ma"><select class="parsel" aria-label="Starting price for ' +
+                esc(row.c) +
+                '">' +
+                row.items
+                  .map(function (i) {
+                    return '<option value="' + i + '">' + esc(opts[i].par.p) + '</option>';
+                  })
+                  .join('') +
+                '</select><button class="pill jmv" data-i="' +
+                row.items[0] +
+                '">Start ' +
+                esc(row.c) +
+                '</button></span>'
+              );
+            })
+            .join('') +
+          '</div>'
+        );
       // a long group (many bids, many shares) shows its first few moves; the rest open with one tap
       var cut = gr.items.length > 8 ? 6 : gr.items.length,
         openKey = 'g:' + gr.name;
@@ -4280,7 +4324,7 @@
     '.act{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.act button{opacity:.6;cursor:not-allowed}',
     '.yt{border:2px solid var(--accent);border-radius:12px}.note{font-size:12px;color:var(--text-secondary)}',
     '.mine td{font-weight:650}.ft{padding:4px 14px 14px;font-size:11.5px;color:var(--text-muted)}',
-    '.mg{margin:6px 0}.mgh{font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:4px}.mo{display:inline-flex;gap:4px;margin:0 6px 6px 0;align-items:center}.mo.ma{background:var(--surface-1);border:1px solid var(--grid);border-radius:999px;padding:2px 2px 2px 6px}.mo.ma .amt{border:0;background:transparent}.mgm summary{cursor:pointer;color:var(--accent);font-size:13px;margin:2px 0 6px;padding:4px 0}.amt{width:80px;padding:3px 5px;border-radius:6px;border:1px solid var(--grid);background:var(--surface-1);color:var(--text-primary)}',
+    '.mg{margin:6px 0}.mgh{font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:4px}.mo{display:inline-flex;gap:4px;margin:0 6px 6px 0;align-items:center;max-width:100%}.mo .jmv{min-width:0;text-align:left;overflow-wrap:anywhere}.mo.ma{background:var(--surface-1);border:1px solid var(--grid);border-radius:18px;padding:2px 2px 2px 6px}.mo.ma .amt,.mo.ma .parsel{border:0;background:transparent;color:var(--text-primary);font:inherit}.mgm summary{cursor:pointer;color:var(--accent);font-size:13px;margin:2px 0 6px;padding:4px 0}.amt{width:80px;padding:3px 5px;border-radius:6px;border:1px solid var(--grid);background:var(--surface-1);color:var(--text-primary)}',
     '#cbox{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;z-index:50;padding-top:8vh}.cb{background:var(--surface-1);border:1px solid var(--grid);border-radius:12px;padding:14px 18px;max-width:560px;width:92%;max-height:80vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.35)}',
     '.cb h3{margin:0 0 8px}.cb pre{font-size:11px;white-space:pre-wrap}.cbb{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}.go{background:var(--accent)!important;color:#fff!important}.bad{color:#d9534f}',
     // the close button of the layer, and bigger targets for fingers on touch screens
@@ -4656,6 +4700,12 @@
     // remember which long move groups are open, so a redraw (anyone's move) keeps them open
     if (!doc.__jnnToggle) {
       doc.__jnnToggle = 1;
+      // a starting-price menu: its Start button makes the move at the chosen price
+      doc.addEventListener('change', function (ev) {
+        var s = ev.target;
+        if (s && s.classList && s.classList.contains('parsel') && s.nextElementSibling)
+          s.nextElementSibling.setAttribute('data-i', s.value);
+      });
       doc.addEventListener(
         'toggle',
         function (ev) {

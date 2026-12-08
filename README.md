@@ -6,8 +6,12 @@ A JNN game window for [18xx.games](https://18xx.games): the game drawn the JNN w
 
 ## Use
 
-1. Create a bookmark and paste the contents of [bookmarklet.txt](bookmarklet.txt) as its address.
-2. Open a game on 18xx.games and click the bookmark. JNN-Engine opens in its own window (allow pop-ups for 18xx.games if your browser asks).
+Use Chrome, and be logged in on 18xx.games.
+
+1. Create a bookmark and paste the contents of [bookmarklet.txt](bookmarklet.txt) as its address. Name it *JNN-Engine*.
+2. Open a game on 18xx.games and click the bookmark.
+   - **On a computer** JNN-Engine opens in its own window (allow pop-ups for 18xx.games if Chrome asks).
+   - **On a phone or tablet** it covers the game page; **✕ Close** takes you back to the page. In Chrome on Android a bookmark like this runs from the address bar: type *JNN-Engine* there and tap the bookmark in the suggestions (tapping it in the bookmarks list does not run it).
 3. Pick your name under **I am** at the top of the window, and turn on **Learning mode** there if you like. 18xx-JNNstats uses the same settings; while 18xx-JNNstats is open they are in its ⋯ menu, with privacy mode and colours.
 
 **If the game page is reloaded or closed**, the JNN-Engine window can no longer follow the game: a red *Updates paused* bar appears and the buttons stop working. Go back to the game and click the bookmark again.
@@ -25,12 +29,22 @@ The two windows are made to be used side by side: **JNN-Engine on the left for t
 - Press a move in the **Your turn** card. JNN-Engine tries it on a copy of the game and shows exactly what will happen.
 - **Warnings:** the confirmation also says what the move changes that is easy to miss: a phase change, trains that rust, a presidency that changes hands, share prices that move, a company left without a train, loans and their interest, the certificate limit, or your own money going into a train. Before a move with a ⚠ warning can be sent, you tick *I have read the warnings above*.
 - **Learning mode** (at the top of the window, or in 18xx-JNNstats): a one-line explanation of each kind of move in the *Your turn* card, and a plain-words explanation under each line of what will happen.
-- **The map:** the Board is the map you build on. It shows the track, names, what each stop pays and terrain costs (zoom in for names and values); scroll to zoom, drag to move. The hexes where you may lay a tile or place a station are outlined: click one (or pick it in the list) to see the tiles or station spots. **Pick a tile and it appears on the map as a ghost**: turn it with ⟲ ⟳ or the arrow keys, then *Lay this tile* (or Enter). **💰 This way** tells you how much more the company's best routes would earn this round with that tile; *What does each tile earn* tries them all, one at a time, while the window stays usable (■ Stop ends it). While a company operates, the map dims what it cannot reach and rings its stations (🕸). Point at a hex for its details (what it pays, stations, costs); click it to keep them open and to number the hexes by distance (📏, for H trains).
+- **The map:** the Board is the map you build on. It shows the track, names, what each stop pays and terrain costs (zoom in for names and values); scroll to zoom (pinch on a phone), drag to move. The hexes where you may lay a tile or place a station are outlined: click one (or pick it in the list) to see the tiles or station spots. **Pick a tile and it appears on the map as a ghost**: turn it with ⟲ ⟳ or the arrow keys, then *Lay this tile* (or Enter). **💰 This way** tells you how much more the company's best routes would earn this round with that tile; *What does each tile earn* tries them all, one at a time, while the window stays usable (■ Stop ends it). While a company operates, the map dims what it cannot reach and rings its stations (🕸). Point at a hex for its details (what it pays, stations, costs; on a phone, tap it); click it to keep them open and to number the hexes by distance (📏, for H trains).
 - **Your companies and private companies:** moves you can make *for* a company you run (for example taking a loan or buying back shares in an 1817 stock round) are listed as *For <company>*. Private company powers you can use now are listed as *Use <company>*; for a power on the map, press *Use … on the map* and the board shows where it can be used.
 - **Running trains:** press *Find the best routes*. The site's own auto-router suggests the routes and the revenue, and the board draws each route along the track in its own colour; you confirm them like any other move. To draw routes by hand, use the 18xx.games page.
 - To really make moves from JNN-Engine, click **Sending moves: off** in the header and confirm. It stays on until you switch it off.
 - A move is sent only when you are logged in on the 18xx.games page, it is your move according to the rules engine, the title is a tested one and the game is not a pinned one. Just before sending, the game is fetched again; if anyone moved in between, nothing is sent and you choose again.
 - Undo works as usual on the 18xx.games page.
+
+### What the messages mean
+
+| You see | Meaning | What to do |
+|---|---|---|
+| **Not sent: …** | Nothing changed on 18xx.games. | Choose again, or make the move on the site. |
+| **Maybe not sent: the connection failed** | The move may or may not have arrived. | Look at the game log on 18xx.games: if the move is there it went through. Don't send it again before you have looked. |
+| **The game has changed since this box opened** | Someone moved while the box was open, so the preview may be out of date. | Close the box and choose again. |
+| **View only: moves are never sent in this title** | The title has not been tested with JNN-Engine. | Watch here, play on the site. |
+| A move you want is not listed | JNN-Engine does not offer every kind of move yet. | Make it on the 18xx.games page. |
 
 ## How it relates to 18xx-JNNstats
 
