@@ -80,7 +80,8 @@
   }
   // On a phone JNN-Engine covers the game page instead of opening a window: phones pause pages in background
   // tabs, and the game page is what brings in the live moves. The bookmark asks for this on touch screens.
-  var OVERLAY = !!window.__jnnEngineOverlay;
+  var OVERLAY = !!window.__jnnEngineOverlay,
+    TOUCH = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
   window.__jnnEngineOverlay = false;
   if (OVERLAY && (!w || w.closed || !w.frameElement)) w = makeOverlay();
   E.overlay = OVERLAY;
@@ -2891,7 +2892,11 @@
       (E.distFrom
         ? '<button class="pill on" id="m-dist" title="Hide the distances">📏 from ' + esc(E.distFrom) + ' ✕</button>'
         : '') +
-      '<button class="pill" data-z="in" title="Zoom in (or scroll on the map)">+</button><button class="pill" data-z="out" title="Zoom out">−</button><button class="pill" data-z="fit" title="Whole map">Fit</button><span class="note">scroll to zoom · drag to move · zoom in for names, values and station letters · point at a hex for details, click one for more</span></div>' +
+      '<button class="pill" data-z="in" title="Zoom in (or scroll on the map)">+</button><button class="pill" data-z="out" title="Zoom out">−</button><button class="pill" data-z="fit" title="Whole map">Fit</button><span class="note">' +
+      (TOUCH
+        ? 'pinch to zoom · drag to move · zoom in for names, values and station letters · tap a hex for details'
+        : 'scroll to zoom · drag to move · zoom in for names, values and station letters · point at a hex for details, click one for more') +
+      '</span></div>' +
       mapSvg(J, d, targets) +
       '</div>'
     );
@@ -4262,7 +4267,7 @@
     '#cbox{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;z-index:50;padding-top:8vh}.cb{background:var(--surface-1);border:1px solid var(--grid);border-radius:12px;padding:14px 18px;max-width:560px;width:92%;max-height:80vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.35)}',
     '.cb h3{margin:0 0 8px}.cb pre{font-size:11px;white-space:pre-wrap}.cbb{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}.go{background:var(--accent)!important;color:#fff!important}.bad{color:#d9534f}',
     // the close button of the layer, and bigger targets for fingers on touch screens
-    '.jclose{float:right;margin-left:8px}@media (pointer:coarse){button.pill{padding:8px 14px;font-size:14px;min-height:38px}.jw{padding:8px;gap:8px}header.je{padding:6px 10px}.hinfo{max-width:min(300px,80vw)}.tilebtn{padding:4px}.jset select{padding:6px}.mapw svg{max-height:65vh}}',
+    '.jclose{float:right;margin-left:8px}@media (pointer:coarse) and (max-width:700px){header.je{position:static}.jclose{position:fixed;top:6px;right:8px;z-index:20;float:none}}@media (pointer:coarse){button.pill{padding:8px 14px;font-size:14px;min-height:38px}.jw{padding:8px;gap:8px}header.je{padding:6px 10px}.hinfo{max-width:min(300px,80vw)}.tilebtn{padding:4px}.jset select{padding:6px}.mapw svg{max-height:65vh}}',
     '.sendsw{cursor:pointer;margin-left:6px}.sendsw.on{background:#2e9e5b;border-color:#2e9e5b;color:#fff}.viewonly{margin-left:6px;background:#b26a00;border-color:#b26a00;color:#fff}',
     '.warns{margin:6px 0}.warns p{margin:4px 0;padding:5px 8px;border-radius:6px}.wn{background:rgba(214,51,108,.14);border-left:3px solid #d6336c}.wi{background:rgba(57,135,229,.12);border-left:3px solid #3987e5}',
     '.why{color:var(--text-secondary)}.help{color:var(--text-secondary);font-size:12.5px;margin:0 0 5px}.ack{display:block;margin:6px 0}',
