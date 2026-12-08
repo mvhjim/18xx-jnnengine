@@ -13,6 +13,9 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - **Long move groups are folded.** A group with many moves (a stock round with 14 bids, or 9 ways to sell) shows the first 6, and the rest open with **N more**. The board is then not pushed far down on a phone or tablet. An opened group stays open when the window redraws.
 - **An amount and its button form one pill** (bids, prices), so it is clear which box belongs to which move.
 - **Tablets:** in portrait, the same single column as phones; in landscape, the two columns from the computer, with the board next to the moves.
+- **Starting a company: one row per company with a price menu.** In 1862 a stock round could offer over 300 *Start* buttons (every company at every price); now it is one row per company.
+- **Laying a tile on a phone:** after you pick a tile, the board scrolls into view, and the turn / *Lay this tile* / *Cancel* buttons become a bar at the bottom of the screen. You see the tile and its buttons together.
+- **Nothing sticks out of a phone screen.** Long move names (private companies sold between players) now wrap, and a hex's details box always stays inside the map. Checked automatically at 25 positions across the five tested titles, with the confirm box, tile picker, ghost tile, hex details and problem report opened at each.
 - **Catches up when the screen comes back on.** The window fetches the game as soon as the page is visible again, instead of waiting for the next backup check (up to a minute).
 
 ## [0.8.5] - 2026-12-08 (beta)
