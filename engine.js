@@ -28,7 +28,7 @@
  */
 (function () {
   'use strict';
-  var VERSION = '0.8.5';
+  var VERSION = '0.9.0';
   // Started from @main (an older bookmark)? The CDN can keep serving an old copy of @main for hours, so ask
   // version.js which release is current and load exactly that one (a release at a fixed version never goes stale).
   var ME = (document.currentScript && document.currentScript.src) || '';
@@ -78,12 +78,47 @@
     alert('JNN-Engine: open a game on 18xx.games first, then click the bookmark.');
     return;
   }
+  // On a phone JNN-Engine covers the game page instead of opening a window: phones pause pages in background
+  // tabs, and the game page is what brings in the live moves. The bookmark asks for this on touch screens.
+  var OVERLAY = !!window.__jnnEngineOverlay;
+  window.__jnnEngineOverlay = false;
+  if (OVERLAY && (!w || w.closed || !w.frameElement)) w = makeOverlay();
+  E.overlay = OVERLAY;
   if (!w || w.closed) {
     alert('JNN-Engine: the window was blocked. Allow pop-ups for 18xx.games and click the bookmark again.');
     return;
   }
   E.win = w;
   E.gid = gid;
+
+  // a full-screen layer over the game page, holding JNN-Engine's own document
+  function makeOverlay() {
+    var old = document.getElementById('jnn-overlay');
+    if (old) old.remove();
+    var f = document.createElement('iframe');
+    f.id = 'jnn-overlay';
+    f.title = 'JNN-Engine';
+    f.style.cssText =
+      'position:fixed;inset:0;width:100%;height:100%;border:0;margin:0;z-index:2147483647;background:#fff';
+    document.body.appendChild(f);
+    document.documentElement.style.overflow = 'hidden'; // the game page behind does not scroll
+    return f.contentWindow;
+  }
+  // close the layer and stop following the game; the 18xx.games page is underneath, as it was
+  function closeOverlay() {
+    [E.timer, E.leanTimer, E.bTimer].forEach(function (x) {
+      if (x) clearInterval(x);
+    });
+    E.timer = null;
+    try {
+      if (E.subFn && window.MessageBus) window.MessageBus.unsubscribe('/game/' + gid, E.subFn);
+    } catch (e) {}
+    E.subFn = null;
+    var f = document.getElementById('jnn-overlay');
+    if (f) f.remove();
+    document.documentElement.style.overflow = '';
+    E.win = null;
+  }
 
   // text made safe to put inside HTML
   function esc(t) {
@@ -2942,10 +2977,54 @@
         },
         { passive: false }
       );
-      var drag = null;
+      var drag = null,
+        fingers = {},
+        pinch = null;
+      // two fingers on the map zoom it around the point between them
+      var pinchStart = function () {
+        var ps = Object.keys(fingers).map(function (k) {
+          return fingers[k];
+        });
+        if (ps.length !== 2) {
+          pinch = null;
+          return;
+        }
+        pinch = {
+          d: Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) || 1,
+          mid: toSvg({ clientX: (ps[0].x + ps[1].x) / 2, clientY: (ps[0].y + ps[1].y) / 2 }),
+          vb: E.vb.slice()
+        };
+        drag = null;
+        E.dragged = Date.now(); // a pinch is not a tap
+      };
       el.addEventListener('pointerdown', function (ev) {
+        if (ev.pointerType === 'touch') {
+          fingers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+          if (Object.keys(fingers).length === 2) {
+            pinchStart();
+            return;
+          }
+        }
         drag = { x: ev.clientX, y: ev.clientY, vb: E.vb.slice(), moved: false };
       });
+      el.addEventListener('pointermove', function (ev) {
+        if (!fingers[ev.pointerId]) return;
+        fingers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+        if (!pinch) return;
+        var ps = Object.keys(fingers).map(function (k) {
+            return fingers[k];
+          }),
+          d = Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) || 1;
+        E.vb = pinch.vb.slice();
+        zoom(pinch.d / d, pinch.mid[0], pinch.mid[1]);
+        E.dragged = Date.now();
+      });
+      var lift = function (ev) {
+        delete fingers[ev.pointerId];
+        if (pinch && Object.keys(fingers).length < 2) pinch = null;
+      };
+      el.addEventListener('pointerup', lift);
+      el.addEventListener('pointercancel', lift);
       var showInfo = function (id, ev, pin) {
         if (!box) return;
         if (!id) {
@@ -2974,7 +3053,7 @@
       };
       el.addEventListener('pointermove', function (ev) {
         if (drag && drag.moved) return;
-        if (E.pinInfo) return;
+        if (E.pinInfo || ev.pointerType === 'touch') return; // on a touch screen a tap opens the hex instead
         var t = ev.target.closest && ev.target.closest('[data-hex]');
         showInfo(t && t.getAttribute('data-hex'), ev);
       });
@@ -3007,7 +3086,7 @@
         });
       }
       el.addEventListener('pointermove', function (ev) {
-        if (!drag) return;
+        if (!drag || pinch) return;
         var dx = ev.clientX - drag.x,
           dy = ev.clientY - drag.y;
         if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
@@ -4182,6 +4261,8 @@
     '.mg{margin:6px 0}.mgh{font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:4px}.mo{display:inline-flex;gap:4px;margin:0 6px 6px 0;align-items:center}.amt{width:80px;padding:3px 5px;border-radius:6px;border:1px solid var(--grid);background:var(--surface-1);color:var(--text-primary)}',
     '#cbox{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;z-index:50;padding-top:8vh}.cb{background:var(--surface-1);border:1px solid var(--grid);border-radius:12px;padding:14px 18px;max-width:560px;width:92%;max-height:80vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.35)}',
     '.cb h3{margin:0 0 8px}.cb pre{font-size:11px;white-space:pre-wrap}.cbb{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}.go{background:var(--accent)!important;color:#fff!important}.bad{color:#d9534f}',
+    // the close button of the layer, and bigger targets for fingers on touch screens
+    '.jclose{float:right;margin-left:8px}@media (pointer:coarse){button.pill{padding:8px 14px;font-size:14px;min-height:38px}.jw{padding:8px;gap:8px}header.je{padding:6px 10px}.hinfo{max-width:min(300px,80vw)}.tilebtn{padding:4px}.jset select{padding:6px}.mapw svg{max-height:65vh}}',
     '.sendsw{cursor:pointer;margin-left:6px}.sendsw.on{background:#2e9e5b;border-color:#2e9e5b;color:#fff}.viewonly{margin-left:6px;background:#b26a00;border-color:#b26a00;color:#fff}',
     '.warns{margin:6px 0}.warns p{margin:4px 0;padding:5px 8px;border-radius:6px}.wn{background:rgba(214,51,108,.14);border-left:3px solid #d6336c}.wi{background:rgba(57,135,229,.12);border-left:3px solid #3987e5}',
     '.why{color:var(--text-secondary)}.help{color:var(--text-secondary);font-size:12.5px;margin:0 0 5px}.ack{display:block;margin:6px 0}',
@@ -4228,7 +4309,11 @@
     h.push(
       '<header class="je"><h1>' +
         esc(d.title) +
-        '</h1><span class="ro">JNN-Engine</span>' +
+        '</h1>' +
+        (E.overlay
+          ? '<button class="pill jclose" id="jclose" title="Back to the 18xx.games page">✕ Close</button>'
+          : '') +
+        '<span class="ro">JNN-Engine</span>' +
         // an untested title is view only: no switch, just a clear label
         (sup
           ? '<span class="ro sendsw' +
@@ -4647,6 +4732,10 @@
         arrange(true);
         return;
       }
+      if (ev.target.id === 'jclose') {
+        closeOverlay();
+        return;
+      }
       if (ev.target.id === 'sendsw') {
         if (!sendOn()) {
           if (
@@ -4777,37 +4866,38 @@
     }
     if (E.drawn && E.J && !!statsWin() !== !!E.lean) draw(E.J);
   }, 3000);
-  // the window's place: where you last put it, or the left half of the screen the first time
-  (function () {
-    var key = 'jnnEngine.bounds',
-      b = null;
-    try {
-      b = JSON.parse(localStorage.getItem(key) || 'null');
-    } catch (e) {}
-    if (!E.placed) {
-      E.placed = true;
+  // the window's place: where you last put it, or the left half of the screen the first time (not for the layer)
+  if (!E.overlay)
+    (function () {
+      var key = 'jnnEngine.bounds',
+        b = null;
       try {
-        if (b && b.w > 300 && b.h > 300) {
-          w.resizeTo(b.w, b.h);
-          w.moveTo(b.x, b.y);
-        } else arrange(false);
+        b = JSON.parse(localStorage.getItem(key) || 'null');
       } catch (e) {}
-    }
-    if (E.bTimer) clearInterval(E.bTimer);
-    var last = '';
-    E.bTimer = setInterval(function () {
-      try {
-        if (!w || w.closed) {
-          clearInterval(E.bTimer);
-          return;
-        }
-        var bb = { x: w.screenX, y: w.screenY, w: w.outerWidth, h: w.outerHeight },
-          k = JSON.stringify(bb);
-        if (k !== last && bb.w > 300 && bb.h > 300) {
-          last = k;
-          localStorage.setItem(key, k);
-        }
-      } catch (e) {}
-    }, 2500);
-  })();
+      if (!E.placed) {
+        E.placed = true;
+        try {
+          if (b && b.w > 300 && b.h > 300) {
+            w.resizeTo(b.w, b.h);
+            w.moveTo(b.x, b.y);
+          } else arrange(false);
+        } catch (e) {}
+      }
+      if (E.bTimer) clearInterval(E.bTimer);
+      var last = '';
+      E.bTimer = setInterval(function () {
+        try {
+          if (!w || w.closed) {
+            clearInterval(E.bTimer);
+            return;
+          }
+          var bb = { x: w.screenX, y: w.screenY, w: w.outerWidth, h: w.outerHeight },
+            k = JSON.stringify(bb);
+          if (k !== last && bb.w > 300 && bb.h > 300) {
+            last = k;
+            localStorage.setItem(key, k);
+          }
+        } catch (e) {}
+      }, 2500);
+    })();
 })();
